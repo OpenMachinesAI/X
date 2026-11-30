@@ -30,6 +30,10 @@
     .header-note { display: none; }
     .view-toggle { position: absolute; top: 2px; right: 0; display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid #c1d9c7; border-radius: 12px; background: #f8fcf7; color: #287550; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
     .view-toggle:hover { border-color: #82b294; background: #fff; }
+    .corner-tools { position:absolute; top:17px; right:0; display:flex; gap:8px; }
+    .dave-mode-button { position:relative; display:grid; width:42px; height:42px; place-items:center; border:1px solid #c1d9c7; border-radius:12px; background:#f8fcf7; color:#287550; font:inherit; font-size:21px; cursor:pointer; }
+    .dave-mode-button:hover { border-color:#82b294; background:#fff; }
+    .dave-mode-button .timer-count { position:absolute; min-width:16px; height:16px; transform:translate(13px,-13px); padding:0 4px; border-radius:10px; background:#267653; color:white; font-size:10px; font-weight:800; line-height:16px; }
     h1 { margin: 22px 0 4px; font-size: clamp(28px, 4vw, 38px); line-height: 1.15; letter-spacing: -.045em; text-align: center; }
     .intro { margin: 0; color: var(--muted); font-size: 14px; text-align: center; }
     .search-wrap { position: relative; margin: 22px auto 0; max-width: 760px; }
@@ -39,6 +43,10 @@
     .manage-actions .primary { border-color: #287550; background: #287550; color: #fff; }
     .manage-actions .primary:hover { background: #1e6544; }
     .manage-actions .profile-button { background: transparent; }
+    .employee-label { position:static; top:auto; right:auto; max-width:220px; margin:0 12px 0 auto; align-self:center; overflow:hidden; color:#303a30; font-size:16px; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+    .topline { padding-right:104px; }
+    .corner-tools { top:17px; }
+    .view-toggle { position:static; }
     .search-icon { position: absolute; top: 50%; left: 17px; width: 19px; height: 19px; transform: translateY(-50%); color: #8490a4; pointer-events: none; }
     #search { width: 100%; height: 64px; padding: 0 175px 0 49px; border: 1px solid #c6ddcb; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font: inherit; font-size: 14px; outline: none; }
     #search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
@@ -71,6 +79,11 @@
     .group-count { color: #929caf; font-size: 12px; }
     .group-rule { flex: 1; height: 1px; background: #bfd7c4; }
     .group-actions { display: flex; gap: 4px; }
+    .pinned-group { margin-top:0 !important; }
+    .pinned-group .group-head { margin-bottom:9px; }
+    .pinned-group .grid { min-height:74px; padding:8px; border:1px dashed #98ba9e; border-radius:12px; background:#f3f9f0a8; }
+    .pinned-empty { grid-column:1/-1; align-self:center; margin:0; padding:13px; color:#728373; font-size:12px; text-align:center; }
+    #groups.all-apps > .pinned-group { display:none; }
     .group-move { display: grid; width: 27px; height: 27px; place-items: center; padding: 0; border: 1px solid #c4dac9; border-radius: 8px; background: #f8fcf7; color: #37684c; font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
     .group-move:hover:not(:disabled) { border-color: #82b294; background: #fff; }
     .group-move:disabled { cursor: default; opacity: .4; }
@@ -169,7 +182,6 @@
     h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
     .intro { display:none; }
     .manage-actions { position:static; justify-content:flex-end; margin:8px 0 0; }
-    .employee-label { position:absolute; top:18px; right:62px; color:#303a30; font-size:18px; font-weight:800; }
     .search-wrap { max-width:none; margin-top:17px; }
     #search { height:78px; border:2px solid #b8c8ae; border-radius:12px; background:#f9fbf5; font-size:20px; }
     .page-tabs { display:flex; gap:8px; border-bottom:1px solid #9aba7e; margin:0 0 15px; }
@@ -238,6 +250,21 @@
     .detail-label { margin-bottom:4px; color:#68745f; font-size:14px; font-weight:750; }
     .detail-value { color:#28372b; font-size:17px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
     .updates-status { margin:5px 0 12px; color:#586653; font-size:13px; }
+    #next-reminder { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin:-4px 0 15px; padding:10px 14px; border:1px solid #a9cc9c; border-radius:10px; background:#f5fbef; color:#315837; font-size:13px; }
+    #next-reminder[hidden] { display:none; }
+    #next-reminder-countdown { font-variant-numeric:tabular-nums; font-weight:850; }
+    .dave-dialog { width:min(560px,calc(100% - 28px)); max-height:min(88vh,760px); overflow:auto; }
+    .dave-reminder-note { margin:0 0 14px; padding:10px 12px; border-radius:8px; background:#fff6dd; color:#654d10; font-size:12px; }
+    .dave-timer-list { display:grid; gap:8px; margin-top:15px; }
+    .dave-timer-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1px solid #d7e4d5; border-radius:9px; background:#fff; }
+    .dave-timer-copy { min-width:0; }
+    .dave-timer-name { display:block; font-weight:750; overflow-wrap:anywhere; }
+    .dave-timer-meta { display:block; color:#6c8278; font-size:11px; }
+    .dave-timer-row button { flex:0 0 auto; border:0; border-radius:6px; padding:6px 9px; background:#fae9e6; color:#9e3b35; font:inherit; font-size:11px; font-weight:750; cursor:pointer; }
+    .weekday-choices { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:8px 0 0; }
+    .weekday-choice { display:flex; align-items:center; gap:5px; padding:6px 7px; border:1px solid #d8e5da; border-radius:7px; background:#fff; color:#345043; font-size:11px; }
+    .weekday-choice input { accent-color:#287550; }
+    #dave-alert-dialog { width:min(430px,calc(100% - 28px)); }
     #updates-page[hidden] { display:none; }
     .apps-page .group { margin-top:17px; }
     .apps-page .group:first-child { margin-top:0; }
@@ -263,7 +290,12 @@
       .brandname { font-size:19px; }
       .manage-actions { position:static; justify-content:center; margin:12px auto 0; }
       .employee-label { position:static; margin-left:auto; align-self:center; font-size:14px; }
-      .view-toggle { width:36px;height:36px;top:5px; }
+      .topline { padding-right:0; flex-wrap:wrap; }
+      .brand { order:1; }
+      .employee-label { order:3; flex-basis:100%; max-width:none; margin:6px 0 0; font-size:12px; text-align:right; }
+      .corner-tools { position:static; order:2; margin-left:auto; }
+      .view-toggle,.dave-mode-button { width:36px;height:36px; }
+      .dave-mode-button { font-size:18px; }
       #search { height:62px; padding-right:115px; font-size:15px; }
       .apps-page,.updates-page { padding:12px; }
       .apps-heading h2,.updates-heading h2 { font-size:21px; }
@@ -280,12 +312,15 @@
   <div class="shell">
     <header>
       <div class="topline">
-        <button id="view-toggle" class="view-toggle" type="button" aria-label="Switch to all apps view" title="Switch to all apps view" aria-pressed="false"><span id="view-icon" aria-hidden="true">▤</span></button>
         <div class="brand">
           <div class="brandmark"><img src="icons/MZTICON.png" alt="Mile Zero Tours"></div>
           <div class="brandname">MileZeroCenter<span>Employee Services</span></div>
         </div>
         <div id="employee-label" class="employee-label" aria-live="polite"></div>
+        <div class="corner-tools" aria-label="Quick settings">
+          <button id="view-toggle" class="view-toggle" type="button" aria-label="Switch to all apps view" title="Switch to all apps view" aria-pressed="false"><span id="view-icon" aria-hidden="true">▤</span></button>
+          <button id="dave-mode-open" class="dave-mode-button" type="button" aria-label="Open Dave Mode reminders" title="Dave Mode reminders"><span aria-hidden="true">⏱</span><span id="dave-timer-count" class="timer-count" hidden></span></button>
+        </div>
         <div class="header-note">Your work tools, all in one place</div>
       </div>
       <h1 id="personal-heading">MileZeroCenter</h1>
@@ -301,6 +336,7 @@
         <span class="enter-hint"><span id="search-brand" class="search-brand google-brand" aria-hidden="true"><img src="icons/GoogleWordmark.svg" alt=""></span></span>
       </form>
     </header>
+    <div id="next-reminder" role="status" aria-live="polite" hidden><strong>Next reminder:</strong><span id="next-reminder-name"></span><span id="next-reminder-countdown"></span><span id="next-reminder-note">Keep this tab open for timers.</span></div>
 
     <nav class="page-tabs" role="tablist" aria-label="MileZeroCenter pages">
       <button type="button" class="page-tab active" id="apps-tab" role="tab" aria-controls="apps-page" aria-selected="true">My Apps</button>
@@ -314,6 +350,11 @@
     <section id="apps-page" class="apps-page" role="tabpanel" aria-labelledby="apps-tab">
       <div class="apps-heading"><h2>My Apps</h2><span></span></div>
       <main id="groups">
+      <section class="group pinned-group" data-group="Pinned" aria-label="Pinned apps">
+        <div class="group-head"><h2>Pinned</h2><span id="pinned-count" class="group-count">0 apps</span><span class="group-rule"></span></div>
+        <div id="pinned-grid" class="grid" data-pinned-grid="true" aria-label="Pinned apps"></div>
+        <p id="pinned-empty" class="pinned-empty">Drag apps here to keep your most-used tools at the top.</p>
+      </section>
       <section class="group" data-group="AppSheet">
         <div class="group-head"><h2>AppSheet</h2><span class="group-count"></span><span class="group-rule"></span><span class="group-actions"><button type="button" class="group-move" data-direction="up" aria-label="Move AppSheet section up" title="Move section up">↑</button><button type="button" class="group-move" data-direction="down" aria-label="Move AppSheet section down" title="Move section down">↓</button></span></div>
         <div class="grid" aria-label="AppSheet apps">
@@ -444,6 +485,40 @@
       </div>
     </form>
   </section>
+  <dialog id="dave-mode-dialog" class="dave-dialog" aria-labelledby="dave-mode-title">
+    <div class="dialog-inner">
+      <h2 id="dave-mode-title">Dave Mode</h2>
+      <p class="dialog-note">Set reminders for yourself. Keep this tab open for timers to go off; the browser will ask before you leave while a timer is active.</p>
+      <p class="dave-reminder-note">Without the latest V2 extension, timers only run while this MileZeroCenter tab stays open.</p>
+      <p id="dave-extension-status" class="dialog-note" role="status" aria-live="polite">Checking for the V2 extension timer service…</p>
+      <form id="dave-timer-form">
+        <label class="field">Reminder<input id="dave-timer-label" name="label" required maxlength="80" placeholder="e.g. Call the hotel"></label>
+        <label class="field">Date and time<input id="dave-timer-date" name="due" type="datetime-local" required></label>
+        <fieldset class="field" style="border:0;padding:0">
+          <legend>Repeat on (optional)</legend>
+          <div class="weekday-choices">
+            <label class="weekday-choice"><input type="checkbox" name="repeat-day" value="1">Mon</label>
+            <label class="weekday-choice"><input type="checkbox" name="repeat-day" value="2">Tue</label>
+            <label class="weekday-choice"><input type="checkbox" name="repeat-day" value="3">Wed</label>
+            <label class="weekday-choice"><input type="checkbox" name="repeat-day" value="4">Thu</label>
+            <label class="weekday-choice"><input type="checkbox" name="repeat-day" value="5">Fri</label>
+            <label class="weekday-choice"><input type="checkbox" name="repeat-day" value="6">Sat</label>
+            <label class="weekday-choice"><input type="checkbox" name="repeat-day" value="0">Sun</label>
+          </div>
+          <span class="dialog-note">For repeating reminders, the selected date is the start date; reminders run on checked days at that time.</span>
+        </fieldset>
+        <div class="dialog-actions"><button id="dave-mode-close" type="button">Close</button><button class="save" type="submit">Set reminder</button></div>
+      </form>
+      <div id="dave-timers-list" class="dave-timer-list" aria-live="polite"></div>
+    </div>
+  </dialog>
+  <dialog id="dave-alert-dialog" aria-labelledby="dave-alert-title">
+    <div class="dialog-inner">
+      <h2 id="dave-alert-title">Dave Mode reminder</h2>
+      <p id="dave-alert-message" class="dialog-note"></p>
+      <div class="dialog-actions"><button id="dave-alert-dismiss" class="save" type="button">Dismiss</button></div>
+    </div>
+  </dialog>
   <script>
     (() => {
       const search = document.getElementById('search');
@@ -451,6 +526,10 @@
       const empty = document.getElementById('empty');
       const groupsRoot = document.getElementById('groups');
       const groups = [...document.querySelectorAll('.group')];
+      const pinnedGroup = document.querySelector('.pinned-group');
+      const pinnedGrid = document.getElementById('pinned-grid');
+      const pinnedEmpty = document.getElementById('pinned-empty');
+      const pinnedCount = document.getElementById('pinned-count');
       const dialog = document.getElementById('app-dialog');
       const appForm = document.getElementById('app-form');
       const newAppsDialog = document.getElementById('new-apps-dialog');
@@ -461,6 +540,8 @@
       const catalogKey = 'mzc-app-catalog-v1';
       const orderKey = 'mzc-app-order-v1';
       const sectionOrderKey = 'mzc-section-order-v1';
+      const pinnedAppsKey = 'mzc-pinned-apps-v1';
+      const daveTimersKey = 'mzc-dave-mode-timers-v1';
       const profileKey = 'mzc-profile-v1';
       const reviewedNewAppsKey = 'mzc-reviewed-new-apps-v1';
       const dismissedNotificationsKey = 'mzc-dismissed-notifications-v1';
@@ -474,6 +555,11 @@
       let editMode = false;
       let editingId = null;
       let dragged = null;
+      let pinnedAppIds = [];
+      let daveTimers = [];
+      let daveAudioContext = null;
+      let daveExtensionAvailable = false;
+      let daveSyncRequestId = 0;
       let savedProfile = null;
       let selectedAppIds = new Set();
       const allNotificationTypes = ['booking','website','other'];
@@ -950,6 +1036,36 @@
         if (group) group.querySelector('.grid').append(tile);
       }
 
+      function loadPinnedApps() {
+        try {
+          const saved=JSON.parse(localStorage.getItem(pinnedAppsKey)||'[]');
+          pinnedAppIds=Array.isArray(saved)?[...new Set(saved.filter(id=>typeof id==='string'))]:[];
+        } catch { pinnedAppIds=[]; }
+      }
+      function savePinnedApps() {
+        try { localStorage.setItem(pinnedAppsKey,JSON.stringify(pinnedAppIds)); } catch { /* Keep pinning usable for this visit. */ }
+      }
+      function renderPinnedApps() {
+        const available=new Set(tiles.map(tile=>tile.dataset.id));
+        pinnedAppIds=pinnedAppIds.filter(id=>available.has(id));
+        pinnedGrid.replaceChildren();
+        for (const id of pinnedAppIds) {
+          const source=tiles.find(tile=>tile.dataset.id===id);
+          if (!source) continue;
+          const copy=source.cloneNode(true);
+          copy.dataset.pinnedCopy='true';
+          delete copy.dataset.newApp;
+          copy.draggable=!editMode;
+          const hint=copy.querySelector('.drag-hint');
+          if (hint) hint.textContent='Drag to reorder or unpin';
+          registerDrag(copy);
+          pinnedGrid.append(copy);
+        }
+        pinnedCount.textContent=`${pinnedAppIds.length} app${pinnedAppIds.length===1?'':'s'}`;
+        pinnedEmpty.hidden=pinnedAppIds.length>0;
+        savePinnedApps();
+      }
+
       function tileRecord(tile) {
         return {
           id: tile.dataset.id,
@@ -1035,7 +1151,7 @@
 
       function saveOrder() {
         const order = {};
-        for (const group of groups) order[group.dataset.group] = [...group.querySelectorAll('.tile')].map(tile => tile.dataset.id);
+        for (const group of groups) if (group !== pinnedGroup) order[group.dataset.group] = [...group.querySelectorAll('.tile')].map(tile => tile.dataset.id);
         try { localStorage.setItem(orderKey, JSON.stringify(order)); } catch { /* Page stays usable if storage is unavailable. */ }
       }
 
@@ -1043,6 +1159,7 @@
         try {
           const saved = JSON.parse(localStorage.getItem(orderKey) || '{}');
           for (const group of groups) {
+            if (group === pinnedGroup) continue;
             const ids = saved[group.dataset.group];
             if (!Array.isArray(ids)) continue;
             const grid = group.querySelector('.grid');
@@ -1055,15 +1172,17 @@
       }
 
       function saveSectionOrder() {
-        const order = [...groupsRoot.querySelectorAll('.group')].map(group => group.dataset.group);
+        const order = [...groupsRoot.querySelectorAll('.group')].filter(group=>group!==pinnedGroup).map(group => group.dataset.group);
         try { localStorage.setItem(sectionOrderKey, JSON.stringify(order)); } catch { /* Page stays usable if storage is unavailable. */ }
       }
 
       function updateSectionControls() {
-        const orderedGroups = [...groupsRoot.querySelectorAll('.group')];
+        const orderedGroups = [...groupsRoot.querySelectorAll('.group')].filter(group=>group!==pinnedGroup);
         orderedGroups.forEach((group, index) => {
-          group.querySelector('[data-direction="up"]').disabled = index === 0;
-          group.querySelector('[data-direction="down"]').disabled = index === orderedGroups.length - 1;
+          const up=group.querySelector('[data-direction="up"]');
+          const down=group.querySelector('[data-direction="down"]');
+          if (up) up.disabled = index === 0;
+          if (down) down.disabled = index === orderedGroups.length - 1;
         });
       }
 
@@ -1072,11 +1191,13 @@
           const saved = JSON.parse(localStorage.getItem(sectionOrderKey) || '[]');
           if (Array.isArray(saved)) {
             for (const name of saved) {
+              if (name==='Pinned') continue;
               const group = groups.find(item => item.dataset.group === name);
               if (group) groupsRoot.insertBefore(group, empty);
             }
           }
         } catch { /* Ignore invalid or unavailable saved preferences. */ }
+        groupsRoot.prepend(pinnedGroup);
         updateSectionControls();
       }
 
@@ -1208,19 +1329,226 @@
           let visible = 0;
           for (const tile of groupTiles) {
             const text = `${tile.innerText} ${tile.dataset.alias || ''}`.toLocaleLowerCase();
-            const appIsSelected = group.dataset.group !== 'AppSheet' || selectedAppIds.has(tile.dataset.id);
+            const source=tile.dataset.pinnedCopy==='true'?tiles.find(item=>item.dataset.id===tile.dataset.id):tile;
+            const sourceGroup=source?.closest('.group')?.dataset.group||group.dataset.group;
+            const appIsSelected = sourceGroup !== 'AppSheet' || selectedAppIds.has(tile.dataset.id);
             const match = appIsSelected && (!query || text.includes(query));
             tile.hidden = !match;
             if (match) visible++;
           }
-          group.hidden = visible === 0;
-          group.querySelector('.group-count').textContent = query ? `${visible} result${visible === 1 ? '' : 's'}` : `${groupTiles.length} tools`;
+          group.hidden = group===pinnedGroup ? Boolean(query && visible===0) : visible===0;
+          group.querySelector('.group-count').textContent = group===pinnedGroup ? `${visible} pinned` : (query ? `${visible} result${visible === 1 ? '' : 's'}` : `${groupTiles.length} tools`);
           matches += visible;
         }
         empty.style.display = matches ? 'none' : 'block';
         updateSectionControls();
         updateSearchBrand();
       }
+
+      const daveModeDialog=document.getElementById('dave-mode-dialog');
+      const daveAlertDialog=document.getElementById('dave-alert-dialog');
+      const daveTimerForm=document.getElementById('dave-timer-form');
+      const daveTimerDate=document.getElementById('dave-timer-date');
+      const daveTimerList=document.getElementById('dave-timers-list');
+      const pendingDaveAlerts=[];
+      function setDaveExtensionStatus(available,message) {
+        daveExtensionAvailable=available;
+        document.getElementById('dave-extension-status').textContent=message;
+        document.getElementById('next-reminder-note').textContent=available?'The V2 extension can run this reminder with MZC closed.':'Keep this tab open for this reminder.';
+      }
+      function syncDaveTimersToExtension() {
+        const requestId=++daveSyncRequestId;
+        setDaveExtensionStatus(false,'Checking for the V2 extension timer service…');
+        window.postMessage({source:'mzc-page',type:'DAVE_TIMER_SYNC',requestId,timers:daveTimers},location.origin);
+        window.setTimeout(()=>{
+          if (requestId===daveSyncRequestId&&!daveExtensionAvailable) setDaveExtensionStatus(false,'No background timer service detected. This page will remind you while it stays open.');
+        },900);
+      }
+      window.addEventListener('message',event=>{
+        if (event.source!==window||event.origin!==location.origin||event.data?.source!=='mzc-dave-extension'||event.data?.type!=='DAVE_TIMER_SYNC_RESULT') return;
+        if (event.data.requestId!==daveSyncRequestId) return;
+        if (event.data.ok) setDaveExtensionStatus(true,'The V2 extension has saved these timers and can open MZC when one is due.');
+        else setDaveExtensionStatus(false,'The extension timer service is unavailable. This page will remind you while it stays open.');
+      });
+      function saveDaveTimers() {
+        try { localStorage.setItem(daveTimersKey,JSON.stringify(daveTimers)); } catch { alert('Could not save Dave Mode reminders in this browser.'); }
+        syncDaveTimersToExtension();
+      }
+      function loadDaveTimers() {
+        try {
+          const saved=JSON.parse(localStorage.getItem(daveTimersKey)||'[]');
+          daveTimers=Array.isArray(saved)?saved.filter(timer=>timer&&typeof timer.label==='string'&&Number.isFinite(Number(timer.dueAt))).map(timer=>({...timer,dueAt:Number(timer.dueAt),repeatDays:Array.isArray(timer.repeatDays)?timer.repeatDays.filter(day=>Number.isInteger(day)&&day>=0&&day<=6):[]})):[];
+        } catch { daveTimers=[]; }
+      }
+      function formatDateTime(date) {
+        return date.toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+      }
+      function formatRemaining(milliseconds) {
+        const seconds=Math.max(0,Math.floor(milliseconds/1000));
+        const days=Math.floor(seconds/86400);
+        const hours=Math.floor((seconds%86400)/3600);
+        const minutes=Math.floor((seconds%3600)/60);
+        const secs=seconds%60;
+        const clock=[hours,minutes,secs].map(value=>String(value).padStart(2,'0')).join(':');
+        return days?`${days}d ${clock}`:clock;
+      }
+      function updateDaveTimerDisplay() {
+        const pending=daveTimers.filter(timer=>!timer.fired).sort((a,b)=>a.dueAt-b.dueAt);
+        const next=pending[0];
+        const bar=document.getElementById('next-reminder');
+        const badge=document.getElementById('dave-timer-count');
+        bar.hidden=!next;
+        badge.hidden=!pending.length;
+        badge.textContent=String(pending.length);
+        if (next) {
+          document.getElementById('next-reminder-name').textContent=next.label;
+          document.getElementById('next-reminder-countdown').textContent=formatRemaining(next.dueAt-Date.now());
+        }
+      }
+      function renderDaveTimers() {
+        daveTimerList.replaceChildren();
+        if (!daveTimers.length) {
+          const empty=document.createElement('p'); empty.className='dialog-note'; empty.textContent='No reminders set yet.'; daveTimerList.append(empty);
+          updateDaveTimerDisplay(); return;
+        }
+        for (const timer of [...daveTimers].sort((a,b)=>a.dueAt-b.dueAt)) {
+          const row=document.createElement('div'); row.className='dave-timer-row';
+          const copy=document.createElement('div'); copy.className='dave-timer-copy';
+          const name=document.createElement('span'); name.className='dave-timer-name'; name.textContent=timer.label;
+          const meta=document.createElement('span'); meta.className='dave-timer-meta';
+          const days=timer.repeatDays||[];
+          const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+          meta.textContent=timer.fired?'Reminder went off · '+formatDateTime(new Date(timer.firedAt||timer.dueAt)):`${days.length?'Repeats '+days.map(day=>dayNames[day]).join(', ')+' · Next ':'Once · '}${formatDateTime(new Date(timer.dueAt))}`;
+          copy.append(name,meta);
+          const remove=document.createElement('button'); remove.type='button'; remove.textContent='Remove';
+          remove.addEventListener('click',()=>{ daveTimers=daveTimers.filter(item=>item.id!==timer.id); saveDaveTimers(); renderDaveTimers(); });
+          row.append(copy,remove); daveTimerList.append(row);
+        }
+        updateDaveTimerDisplay();
+      }
+      function nextRepeatDate(start,repeatDays,time,after=Date.now()) {
+        const [hour,minute]=String(time||'09:00').split(':').map(Number);
+        const anchor=new Date(Math.max(start.getTime(),after));
+        for (let offset=0;offset<=7;offset++) {
+          const candidate=new Date(anchor);
+          candidate.setDate(anchor.getDate()+offset);
+          candidate.setHours(hour||0,minute||0,0,0);
+          if (repeatDays.includes(candidate.getDay())&&candidate.getTime()>after) return candidate;
+        }
+        return null;
+      }
+      function ringDaveReminder() {
+        try {
+          const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          daveAudioContext ||= new AudioContextClass();
+          if (daveAudioContext.state==='suspended') daveAudioContext.resume().catch(()=>{});
+          const start=daveAudioContext.currentTime;
+          for (let index=0;index<8;index++) {
+            const oscillator=daveAudioContext.createOscillator();
+            const gain=daveAudioContext.createGain();
+            const at=start+index*.5;
+            oscillator.frequency.value=index===1?1046:880;
+            gain.gain.setValueAtTime(.0001,at); gain.gain.exponentialRampToValueAtTime(.12,at+.025); gain.gain.exponentialRampToValueAtTime(.0001,at+.4);
+            oscillator.connect(gain); gain.connect(daveAudioContext.destination); oscillator.start(at); oscillator.stop(at+.42);
+          }
+        } catch { /* The visible alert still works when audio is unavailable. */ }
+      }
+      function showNextDaveAlert() {
+        if (daveAlertDialog.open||!pendingDaveAlerts.length) return;
+        document.getElementById('dave-alert-message').textContent=pendingDaveAlerts.shift();
+        daveAlertDialog.showModal();
+      }
+      function showBrowserDaveNotification(timer) {
+        try {
+          if (!('Notification' in window)||Notification.permission!=='granted') return;
+          new Notification('Dave Mode reminder',{body:timer.label,icon:'icons/MZTICON.png',tag:`mzc-dave-${timer.id}-${timer.firedAt||timer.dueAt}`,requireInteraction:true});
+        } catch { /* The in-page alert is the fallback. */ }
+      }
+      daveAlertDialog.addEventListener('close',()=>window.setTimeout(showNextDaveAlert,0));
+      function tickDaveTimers() {
+        const now=Date.now();
+        const due=daveTimers.filter(timer=>!timer.fired&&timer.dueAt<=now);
+        if (due.length) {
+          for (const timer of due) {
+            pendingDaveAlerts.push(`It’s time for: ${timer.label}`);
+            timer.firedAt=now;
+            ringDaveReminder();
+            showBrowserDaveNotification(timer);
+            if (timer.repeatDays?.length) {
+              const time=timer.time||new Date(timer.dueAt).toTimeString().slice(0,5);
+              const next=nextRepeatDate(new Date(now),timer.repeatDays,time,now);
+              if (next) timer.dueAt=next.getTime(); else timer.fired=true;
+            } else { timer.fired=true; timer.firedAt=now; }
+          }
+          saveDaveTimers();
+          if (daveModeDialog.open) renderDaveTimers();
+          showNextDaveAlert();
+        }
+        updateDaveTimerDisplay();
+      }
+      function localDateInputValue(date) {
+        const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);
+        return local.toISOString().slice(0,16);
+      }
+      function openDaveMode() {
+        try {
+          const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+          if (AudioContextClass) { daveAudioContext ||= new AudioContextClass(); daveAudioContext.resume().catch(()=>{}); }
+        } catch {}
+        renderDaveTimers();
+        syncDaveTimersToExtension();
+        if (!daveTimerDate.value) daveTimerDate.value=localDateInputValue(new Date(Date.now()+60*60*1000));
+        daveModeDialog.showModal();
+      }
+      document.getElementById('dave-mode-open').addEventListener('click',openDaveMode);
+      document.getElementById('dave-mode-close').addEventListener('click',()=>daveModeDialog.close());
+      document.getElementById('dave-alert-dismiss').addEventListener('click',()=>daveAlertDialog.close());
+      daveTimerForm.addEventListener('submit',event=>{
+        event.preventDefault();
+        if ('Notification' in window&&Notification.permission==='default') Notification.requestPermission().catch(()=>{});
+        const label=document.getElementById('dave-timer-label').value.trim();
+        const chosen=new Date(daveTimerDate.value);
+        if (!label||!daveTimerDate.value||!Number.isFinite(chosen.getTime())) return;
+        const repeatDays=[...daveTimerForm.querySelectorAll('input[name="repeat-day"]:checked')].map(input=>Number(input.value));
+        const time=daveTimerDate.value.split('T')[1]||'09:00';
+        const due=repeatDays.length?nextRepeatDate(chosen,repeatDays,time):chosen;
+        if (!due||due.getTime()<=Date.now()) { alert('Choose a future date and time for this reminder.'); return; }
+        daveTimers.push({id:`dave-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`,label,dueAt:due.getTime(),repeatDays,time,fired:false});
+        saveDaveTimers();
+        daveTimerForm.reset();
+        daveTimerDate.value=localDateInputValue(new Date(Date.now()+60*60*1000));
+        renderDaveTimers();
+      });
+      window.addEventListener('beforeunload',event=>{
+        if (daveExtensionAvailable||!daveTimers.some(timer=>!timer.fired)) return;
+        event.preventDefault();
+        event.returnValue='Dave Mode reminders need this tab to stay open.';
+      });
+      function processExtensionReminder() {
+        const url=new URL(location.href);
+        const label=url.searchParams.get('daveReminder');
+        if (!label) return;
+        const id=url.searchParams.get('daveTimerId');
+        const timer=daveTimers.find(item=>item.id===id);
+        const firedAt=Number(url.searchParams.get('daveTimerFiredAt'))||Date.now();
+        const nextDueAt=Number(url.searchParams.get('daveTimerNextDueAt'));
+        if (timer) {
+          if (timer.repeatDays?.length&&Number.isFinite(nextDueAt)&&nextDueAt>firedAt) {
+            timer.fired=false; timer.firedAt=firedAt; timer.dueAt=nextDueAt;
+          } else { timer.fired=true; timer.firedAt=firedAt; }
+          saveDaveTimers();
+        }
+        pendingDaveAlerts.push(`It’s time for: ${label}`);
+        for (const key of ['daveReminder','daveTimerId','daveTimerFiredAt','daveTimerNextDueAt']) url.searchParams.delete(key);
+        try { history.replaceState(history.state,'',url.pathname+(url.search?url.search:'')+url.hash); } catch {}
+      }
+      loadDaveTimers();
+      processExtensionReminder();
+      renderDaveTimers();
+      tickDaveTimers();
+      syncDaveTimersToExtension();
+      window.setInterval(tickDaveTimers,1000);
 
       function findConfidentTile(query) {
         const queryWords = words(query);
@@ -1279,7 +1607,7 @@
         groupsRoot.classList.toggle('editing', editMode);
         editToggle.textContent = editMode ? 'Done' : 'Edit';
         editToggle.setAttribute('aria-pressed', String(editMode));
-        for (const tile of tiles) {
+        for (const tile of groupsRoot.querySelectorAll('.tile')) {
           tile.draggable = !editMode;
           let badge = tile.querySelector('.tile-edit-badge');
           if (editMode && !badge) {
@@ -1345,7 +1673,7 @@
       groupsRoot.addEventListener('click', event => {
         const button = event.target.closest('.group-move');
         if (!button) return;
-        const orderedGroups = [...groupsRoot.querySelectorAll('.group')];
+        const orderedGroups = [...groupsRoot.querySelectorAll('.group')].filter(item=>item!==pinnedGroup);
         const group = button.closest('.group');
         const index = orderedGroups.indexOf(group);
         if (button.dataset.direction === 'up' && index > 0) groupsRoot.insertBefore(group, orderedGroups[index - 1]);
@@ -1357,7 +1685,7 @@
         const tile = event.target.closest('.tile');
         if (!editMode || !tile) return;
         event.preventDefault();
-        openEditor(tile);
+        openEditor(tiles.find(item=>item.dataset.id===tile.dataset.id)||tile);
       });
       document.getElementById('cancel-app').addEventListener('click', () => dialog.close());
       removeButton.addEventListener('click', () => {
@@ -1365,8 +1693,10 @@
         if (!tile || tile.dataset.custom !== 'true') return;
         tile.remove();
         tiles = tiles.filter(item => item !== tile);
+        pinnedAppIds=pinnedAppIds.filter(id=>id!==editingId);
         saveCatalog();
         saveOrder();
+        renderPinnedApps();
         applyFilter();
         dialog.close();
       });
@@ -1394,10 +1724,44 @@
         }
         saveCatalog();
         saveOrder();
+        renderPinnedApps();
         applyFilter();
         if (editMode) setEditMode(true);
         dialog.close();
       });
+
+      function handleTileDrop(event,targetGrid,targetTile=null) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!dragged || editMode) return;
+        if (targetGrid.dataset.pinnedGrid==='true') {
+          if (dragged.dataset.pinnedCopy==='true') {
+            if (targetTile && targetTile!==dragged) {
+              const rect=targetTile.getBoundingClientRect();
+              const after=event.clientY>rect.top+rect.height/2;
+              targetGrid.insertBefore(dragged,after?targetTile.nextSibling:targetTile);
+            } else if (!targetTile) targetGrid.append(dragged);
+            pinnedAppIds=[...targetGrid.querySelectorAll('.tile[data-pinned-copy="true"]')].map(item=>item.dataset.id);
+          } else if (!pinnedAppIds.includes(dragged.dataset.id)) pinnedAppIds.push(dragged.dataset.id);
+          savePinnedApps();
+          renderPinnedApps();
+          applyFilter();
+          return;
+        }
+        if (dragged.dataset.pinnedCopy==='true') {
+          pinnedAppIds=pinnedAppIds.filter(id=>id!==dragged.dataset.id);
+          savePinnedApps();
+          renderPinnedApps();
+          applyFilter();
+          return;
+        }
+        if (dragged.closest('.grid')!==targetGrid || !targetTile || dragged===targetTile) return;
+        const rect=targetTile.getBoundingClientRect();
+        const after=event.clientY>rect.top+rect.height/2 || (Math.abs(event.clientY-rect.top-rect.height/2)<rect.height/4 && event.clientX>rect.left+rect.width/2);
+        targetGrid.insertBefore(dragged,after?targetTile.nextSibling:targetTile);
+        saveOrder();
+        applyFilter();
+      }
 
       function registerDrag(tile) {
         tile.addEventListener('dragstart', event => {
@@ -1419,19 +1783,16 @@
         });
         tile.addEventListener('dragleave', () => tile.classList.remove('drag-over'));
         tile.addEventListener('drop', event => {
-          event.preventDefault();
           tile.classList.remove('drag-over');
-          if (!dragged || dragged === tile) return;
-          const grid = tile.closest('.grid');
-          if (dragged.closest('.grid') !== grid) return;
-          const rect = tile.getBoundingClientRect();
-          const after = event.clientY > rect.top + rect.height / 2 || (Math.abs(event.clientY - rect.top - rect.height / 2) < rect.height / 4 && event.clientX > rect.left + rect.width / 2);
-          grid.insertBefore(dragged, after ? tile.nextSibling : tile);
-          saveOrder();
-          applyFilter();
+          handleTileDrop(event,tile.closest('.grid'),tile);
         });
       }
 
+      pinnedGrid.addEventListener('dragover',event=>{ if(dragged){event.preventDefault();pinnedGrid.classList.add('drag-over');} });
+      pinnedGrid.addEventListener('dragleave',event=>{ if(!pinnedGrid.contains(event.relatedTarget))pinnedGrid.classList.remove('drag-over'); });
+      pinnedGrid.addEventListener('drop',event=>{ pinnedGrid.classList.remove('drag-over'); handleTileDrop(event,pinnedGrid); });
+      pinnedGroup.addEventListener('dragover',event=>{ if(dragged){event.preventDefault();pinnedGrid.classList.add('drag-over');} });
+      pinnedGroup.addEventListener('drop',event=>{ if(!pinnedGrid.contains(event.target)){pinnedGrid.classList.remove('drag-over');handleTileDrop(event,pinnedGrid);} });
       tiles.forEach(registerDrag);
       restoreCatalog();
       for (const tile of tiles.filter(item => item.dataset.iconMode === 'favicon' && !item.querySelector('.tile-icon img[src^="icons/"]'))) {
@@ -1439,6 +1800,8 @@
       }
       restoreSectionOrder();
       restoreOrder();
+      loadPinnedApps();
+      renderPinnedApps();
       let allAppsView = false;
       try { allAppsView = localStorage.getItem(viewKey) === 'all'; } catch { /* Use the default section view. */ }
       setAllAppsView(allAppsView, false);
@@ -1451,6 +1814,7 @@
         else showProfileForm();
       } catch { showProfileForm(); }
       applyFilter();
+      showNextDaveAlert();
     })();
   </script>
 </body>
