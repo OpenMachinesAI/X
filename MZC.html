@@ -138,6 +138,10 @@
     .welcome-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
     .welcome-actions button { min-height: 42px; padding: 9px 18px; border: 1px solid #cbdccf; border-radius: 9px; background: #fff; color: #365244; font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; }
     .welcome-actions .continue { border-color: #287550; background: #287550; color: #fff; }
+    .profile-data-tools { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; margin-top:15px; padding-top:14px; border-top:1px solid #e0eade; }
+    .profile-data-tools[hidden] { display:none; }
+    .profile-data-tools button { min-height:36px; padding:7px 11px; border:1px solid #cbdccf; border-radius:8px; background:#fff; color:#365244; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
+    .profile-data-tools button:hover { border-color:#82b294; background:#f5faf4; }
     #new-apps-dialog { width: min(420px, calc(100% - 28px)); }
     .new-app-list { margin: 12px 0 0; padding-left: 20px; color: #345043; font-size: 13px; }
     .empty { display: none; padding: 36px 15px; color: var(--muted); text-align: center; }
@@ -479,6 +483,11 @@
       <div class="choices-title">Which updates should appear in your feed?</div>
       <div id="notification-choices" class="app-choices notification-choices"></div>
       <div id="profile-error" role="alert" aria-live="polite"></div>
+      <div id="profile-data-tools" class="profile-data-tools" hidden>
+        <button id="export-profile" type="button">Export profile</button>
+        <button id="import-profile" type="button">Load profile</button>
+        <input id="profile-file-input" type="file" accept=".MZCPRF,.mzcprf,application/json" hidden>
+      </div>
       <div class="welcome-actions">
         <button id="cancel-profile" type="button" hidden>Cancel</button>
         <button class="continue" type="submit">Continue</button>
@@ -1261,8 +1270,74 @@
         }
       }
 
+      const profileDataTools = document.getElementById('profile-data-tools');
+      const profileFileInput = document.getElementById('profile-file-input');
+      const profileFileType = 'application/vnd.milezerocenter.profile+json';
+      const protectedLocalKeys = new Set([updatesKey, updatesHeartbeatKey]);
+      function isMzcStorageKey(key) {
+        return (key.startsWith('mzc-') || key.startsWith('mzt-employee-center-')) && !protectedLocalKeys.has(key);
+      }
+      function exportMzcProfile() {
+        const data = {};
+        for (let index = 0; index < localStorage.length; index++) {
+          const key = localStorage.key(index);
+          if (key && isMzcStorageKey(key)) data[key] = localStorage.getItem(key);
+        }
+        const backup = { format:'MZCPRF', version:1, product:'MileZeroCenter', exportedAt:new Date().toISOString(), data };
+        const blob = new Blob([JSON.stringify(backup,null,2)], {type:profileFileType});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const name = (savedProfile?.name || 'employee').trim().replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase() || 'employee';
+        link.href = url;
+        link.download = `MileZeroCenter-${name}.MZCPRF`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }
+      async function importMzcProfile(file) {
+        if (!file) return;
+        if (file.size > 10*1024*1024) { alert('This profile file is larger than 10 MB and cannot be loaded.'); return; }
+        let backup;
+        try { backup=JSON.parse(await file.text()); }
+        catch { alert('This file is not a valid MileZeroCenter profile.'); return; }
+        if (backup?.format!=='MZCPRF'||backup?.product!=='MileZeroCenter'||backup?.version!==1||!backup.data||typeof backup.data!=='object'||Array.isArray(backup.data)) {
+          alert('This file is not a supported MileZeroCenter profile.'); return;
+        }
+        const entries=Object.entries(backup.data);
+        if (!entries.length||entries.some(([key,value])=>!isMzcStorageKey(key)||typeof value!=='string')) {
+          alert('The profile file contains invalid or unsupported data.'); return;
+        }
+        const importedProfile=(()=>{ try{return JSON.parse(backup.data[profileKey]||'null');}catch{return null;} })();
+        const employeeName=typeof importedProfile?.name==='string'?importedProfile.name:'this employee';
+        if (!window.confirm(`Load ${employeeName}’s profile and replace the MileZeroCenter data saved on this computer?`)) return;
+        const previous={};
+        for (let index=0;index<localStorage.length;index++) {
+          const key=localStorage.key(index);
+          if (key&&isMzcStorageKey(key)) previous[key]=localStorage.getItem(key);
+        }
+        try {
+          Object.keys(previous).forEach(key=>localStorage.removeItem(key));
+          entries.forEach(([key,value])=>localStorage.setItem(key,value));
+        } catch (error) {
+          for (const key of Object.keys(previous)) localStorage.removeItem(key);
+          for (const [key,value] of Object.entries(previous)) localStorage.setItem(key,value);
+          alert(`Could not load this profile. Your current profile was restored. ${error?.message||''}`);
+          return;
+        }
+        window.location.reload();
+      }
+      document.getElementById('export-profile').addEventListener('click',exportMzcProfile);
+      document.getElementById('import-profile').addEventListener('click',()=>profileFileInput.click());
+      profileFileInput.addEventListener('change',()=>{
+        const file=profileFileInput.files?.[0];
+        profileFileInput.value='';
+        void importMzcProfile(file);
+      });
+
       function showProfileForm(profile = null, includeIds = []) {
         const editing = Boolean(profile);
+        profileDataTools.hidden=!editing;
         document.getElementById('welcome-title').textContent = editing ? 'Your employee center profile' : 'Welcome to your work hub';
         document.querySelector('.welcome-copy').textContent = editing
           ? 'Update your name, apps, or notifications whenever you need to.'
@@ -1351,6 +1426,7 @@
       const daveTimerDate=document.getElementById('dave-timer-date');
       const daveTimerList=document.getElementById('dave-timers-list');
       const pendingDaveAlerts=[];
+      const davePostMessageOrigin=location.origin==='null'?'*':location.origin;
       function setDaveExtensionStatus(available,message) {
         daveExtensionAvailable=available;
         document.getElementById('dave-extension-status').textContent=message;
@@ -1359,7 +1435,7 @@
       function syncDaveTimersToExtension() {
         const requestId=++daveSyncRequestId;
         setDaveExtensionStatus(false,'Checking for the V2 extension timer service…');
-        window.postMessage({source:'mzc-page',type:'DAVE_TIMER_SYNC',requestId,timers:daveTimers},location.origin);
+        window.postMessage({source:'mzc-page',type:'DAVE_TIMER_SYNC',requestId,timers:daveTimers},davePostMessageOrigin);
         window.setTimeout(()=>{
           if (requestId===daveSyncRequestId&&!daveExtensionAvailable) setDaveExtensionStatus(false,'No background timer service detected. This page will remind you while it stays open.');
         },900);
@@ -1444,13 +1520,13 @@
           daveAudioContext ||= new AudioContextClass();
           if (daveAudioContext.state==='suspended') daveAudioContext.resume().catch(()=>{});
           const start=daveAudioContext.currentTime;
-          for (let index=0;index<8;index++) {
+          for (let index=0;index<16;index++) {
             const oscillator=daveAudioContext.createOscillator();
             const gain=daveAudioContext.createGain();
-            const at=start+index*.5;
-            oscillator.frequency.value=index===1?1046:880;
-            gain.gain.setValueAtTime(.0001,at); gain.gain.exponentialRampToValueAtTime(.12,at+.025); gain.gain.exponentialRampToValueAtTime(.0001,at+.4);
-            oscillator.connect(gain); gain.connect(daveAudioContext.destination); oscillator.start(at); oscillator.stop(at+.42);
+            const at=start+index*.55;
+            oscillator.frequency.value=index%4===1?1046:880;
+            gain.gain.setValueAtTime(.0001,at); gain.gain.exponentialRampToValueAtTime(.12,at+.025); gain.gain.exponentialRampToValueAtTime(.0001,at+.46);
+            oscillator.connect(gain); gain.connect(daveAudioContext.destination); oscillator.start(at); oscillator.stop(at+.48);
           }
         } catch { /* The visible alert still works when audio is unavailable. */ }
       }
