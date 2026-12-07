@@ -441,6 +441,31 @@
       cursor: move;
     }
 
+    .label.draggable::before {
+      content: '⠿';
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      z-index: 5;
+      display: grid;
+      width: 25px;
+      height: 25px;
+      place-items: center;
+      border: 1px solid #d6a900;
+      border-radius: 6px;
+      background: #ffdc52;
+      box-shadow: 0 1px 3px rgba(48, 39, 0, 0.22);
+      color: #473900;
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .label.draggable:active::before { cursor: grabbing; }
+
     .label.dragging {
       opacity: 0.4;
       background: #f7f7f7;
@@ -981,6 +1006,8 @@
         background: transparent !important;
         outline: none !important;
       }
+
+      .label.draggable::before { display: none !important; }
     }
   </style>
 </head>
@@ -1625,7 +1652,13 @@ function importCSVText(csvText) {
       normalizeCSVHeader
     );
 
-  const findColumn = (...names) => headers.findIndex(header => names.includes(header));
+  const findColumn = (...names) => {
+    for (const name of names) {
+      const index = headers.indexOf(name);
+      if (index !== -1) return index;
+    }
+    return -1;
+  };
 
   const preferredIndex = findColumn('preferred name', 'pref name', 'preferredname', 'prefname');
   const firstIndex = findColumn('first name', 'firstname');
@@ -1646,7 +1679,8 @@ function importCSVText(csvText) {
   const importedNames = [];
 
   const addressColumns = workflowMode === 'address' ? {
-    street: findColumn('address', 'street address', 'street'),
+    // Prefer the split street field when a CSV also has a combined full-address column.
+    street: findColumn('street', 'street address', 'address'),
     city: findColumn('city'),
     province: findColumn('province', 'prov'),
     postalCode: findColumn('postal code', 'postal', 'postalcode', 'zip', 'zip code'),
@@ -2172,7 +2206,7 @@ function importCSVText(csvText) {
             <div class="brand-monogram">LB</div>
             <div class="brand-words"><span>LABEL</span><span>BAKER</span></div>
           </div>
-          <div class="brand-version">V1.0.0</div>
+          <div class="brand-version">V1.0.1</div>
           <div class="brand-copyright">2026 MileZeroTours LTD</div>
         </div>
       `;
@@ -2837,6 +2871,10 @@ function importCSVText(csvText) {
 
         if (newPageZone) {
 
+          output.querySelectorAll('.label.drag-over').forEach(label => {
+            label.classList.remove('drag-over');
+          });
+
           event.preventDefault();
 
           newPageZone.classList.add(
@@ -2860,11 +2898,25 @@ function importCSVText(csvText) {
           target !== draggedLabel
         ) {
 
+          output.querySelectorAll('.label.drag-over').forEach(label => {
+            if (label !== target) label.classList.remove('drag-over');
+          });
+          document.querySelectorAll('.new-page-drop-zone.active').forEach(zone => {
+            zone.classList.remove('active');
+          });
+
           event.preventDefault();
 
           target.classList.add(
             'drag-over'
           );
+        } else {
+          output.querySelectorAll('.label.drag-over').forEach(label => {
+            label.classList.remove('drag-over');
+          });
+          document.querySelectorAll('.new-page-drop-zone.active').forEach(zone => {
+            zone.classList.remove('active');
+          });
         }
       }
     );
