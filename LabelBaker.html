@@ -7,10 +7,10 @@
 
   <style>
     :root {
-      --ink: #1a2032;
-      --accent: #2877d8;
-      --muted: #6b7585;
-      --line: #d4dae6;
+      --ink: #101810;
+      --accent: #24ae4b;
+      --muted: #627064;
+      --line: #c5d4c7;
       --preview-scale: 1;
     }
 
@@ -77,7 +77,8 @@
       cursor: pointer;
     }
 
-    .startup-options button:hover { border-color: var(--accent); background: #eef5ff; }
+    .startup-options button { border-color: #b9dec1; }
+    .startup-options button:hover { border-color: var(--accent); background: #effff1; }
 
     /* =========================
        SIDEBAR
@@ -653,6 +654,218 @@
       border-color: var(--accent);
     }
 
+    /* LabelBaker green workspace */
+    .topbar { display: none; }
+
+    body { background: #64e976; }
+
+    .sidebar {
+      width: 36vw;
+      min-width: 340px;
+      max-width: 650px;
+      background: linear-gradient(180deg, #d5f6d9 0%, #a2b99f 100%);
+      border-right: 1px solid rgba(16, 24, 16, 0.18);
+      box-shadow: none;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 26px 24px 22px;
+      background: transparent;
+      border: 0;
+    }
+
+    .sidebar-header h2 {
+      margin: 0 0 20px;
+      color: #050805;
+      font-size: clamp(30px, 3.1vw, 44px);
+      font-weight: 850;
+      letter-spacing: -0.045em;
+      text-transform: none;
+    }
+
+    .entry-card {
+      padding: 22px;
+      background: #fff;
+      border: 1px solid rgba(20, 35, 22, 0.12);
+      box-shadow: 0 12px 28px rgba(26, 59, 31, 0.12);
+      transform-origin: 50% 0;
+    }
+
+    .entry-card.entry-card-pop { animation: entryCardPop 420ms cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+    .entry-card.entry-card-in-flight { visibility: hidden; }
+
+    @keyframes entryCardPop {
+      from { opacity: 0.65; transform: translateY(12px) scale(0.965); }
+      70% { opacity: 1; transform: translateY(-2px) scale(1.008); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .entry-logo {
+      display: block;
+      width: min(86%, 390px);
+      height: 0.62in;
+      margin: 0 auto 18px;
+      object-fit: contain;
+    }
+
+    .add-name-form { gap: 12px; }
+
+    .add-name-form input {
+      min-width: 0;
+      width: 100%;
+      padding: 13px 16px;
+      border: 2px solid #b9dec1;
+      border-radius: 6px;
+      background: #f4fbf5;
+      color: #111;
+      font-size: clamp(20px, 2vw, 28px);
+      font-weight: 750;
+      text-align: center;
+      transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+    }
+
+    .add-name-form input::placeholder { color: #858585; opacity: 1; }
+    .add-name-form input:focus { border-color: var(--accent); background: #f0fff2; box-shadow: 0 0 0 3px rgba(36, 174, 75, 0.16); }
+    .address-entry-fields input { font-size: 15px; font-weight: 500; text-align: left; }
+
+    .workflow-nametag #addNameForm > button { display: none; }
+
+    .add-name-form button,
+    .sidebar-settings button,
+    .sidebar-footer button {
+      padding: 11px 15px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: white;
+      font-size: 14px;
+      font-weight: 750;
+      cursor: pointer;
+      transition: background 160ms ease, transform 160ms ease;
+    }
+
+    .add-name-form button:hover,
+    .sidebar-settings button:hover,
+    .sidebar-footer button:hover { background: #198c3a; transform: translateY(-1px); }
+
+    .sidebar-status {
+      min-height: 1.2em;
+      margin-top: 14px;
+      color: #435345;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .sidebar-settings {
+      padding: 18px 24px;
+      border-top: 2px solid rgba(16, 24, 16, 0.22);
+    }
+
+    .sidebar-settings h3 {
+      margin-bottom: 14px;
+      color: #080d08;
+      font-size: clamp(22px, 2.35vw, 32px);
+      line-height: 1.05;
+      font-weight: 850;
+      letter-spacing: -0.035em;
+    }
+
+    .settings-controls { display: grid; gap: 10px; }
+
+    .paper-type-control {
+      justify-content: space-between;
+      color: #182018;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .paper-type-control[hidden] { display: none; }
+
+    .paper-type-control select {
+      padding: 8px 10px;
+      border: 1px solid #b3c3b6;
+      border-radius: 6px;
+      background: white;
+      color: var(--ink);
+      font-size: 13px;
+    }
+
+    .edit-mode-toggle {
+      border: 1px solid #91ac96;
+      background: rgba(255,255,255,0.54);
+      color: #1d2a1f;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+
+    .edit-mode-toggle.active { border-color: var(--accent); color: white; }
+    .btn-print { background: #152019; padding: 10px 14px; }
+    .btn-print:hover { background: #263a2a; }
+
+    .csv-drop-zone {
+      margin-top: 4px;
+      padding: 12px 10px;
+      border-color: #789b7f;
+      background: rgba(255,255,255,0.62);
+    }
+
+    .csv-drop-zone:hover,
+    .csv-drop-zone.drag-over { border-color: var(--accent); background: #ecffef; color: #167b31; }
+    .csv-import-status { color: #344c38; }
+
+    .sidebar-content { flex: 0 0 auto; max-height: 230px; padding: 0 24px 14px; overflow-y: auto; }
+    .name-item { border-color: rgba(41, 74, 45, 0.18); background: rgba(255,255,255,0.62); }
+    .name-item-delete { background: #fee; color: #a22; }
+
+    .sidebar-footer {
+      flex: 0 0 auto;
+      padding: 0 24px 20px;
+      border: 0;
+      background: transparent;
+    }
+
+    .sidebar-footer button { width: auto; margin: 0 0 8px; background: #fff; color: #26342a; border: 1px solid #9cb69f; }
+
+    .content-area { background: white; }
+    .preview-area { background: linear-gradient(135deg, #6ff07f 0%, #5dc966 100%); }
+    body.has-labels .preview-area { background: #edf2ed; }
+    .preview-area:has(.empty-message) { padding: 0; }
+
+    .empty-message {
+      position: relative;
+      width: 100%;
+      min-height: calc(100vh - 40px);
+      padding: 32px;
+      flex-direction: column;
+      gap: 20px;
+      background: linear-gradient(135deg, #6ff07f 0%, #5dc966 100%);
+      color: #000;
+    }
+
+    .brand-lockup { display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
+    .brand-monogram { font-size: clamp(120px, 17vw, 260px); line-height: 0.82; font-weight: 950; letter-spacing: -0.12em; }
+    .brand-words { display: flex; flex-direction: column; font-size: clamp(34px, 6.3vw, 90px); line-height: 1.1; font-weight: 400; letter-spacing: -0.035em; }
+    .brand-version { font-size: clamp(21px, 2.7vw, 36px); font-weight: 850; }
+    .brand-copyright { position: absolute; bottom: 6%; left: 16px; right: 16px; text-align: center; font-size: clamp(15px, 1.8vw, 23px); font-weight: 800; }
+
+    @media (max-width: 820px) {
+      body { height: 100dvh; overflow: auto; }
+      .main-container { flex-direction: column; overflow: auto; }
+      .sidebar { width: 100%; min-width: 0; max-width: none; max-height: 76dvh; }
+      .sidebar-header h2 { font-size: 34px; }
+      .sidebar-settings h3 { font-size: 26px; }
+      .content-area { min-height: 55dvh; overflow: visible; }
+      .preview-area { min-height: 55dvh; }
+      .empty-message { min-height: 55dvh; }
+      .brand-monogram { font-size: clamp(90px, 22vw, 160px); }
+      .brand-words { font-size: clamp(28px, 7vw, 54px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .entry-card.entry-card-pop { animation-duration: 1ms; }
+    }
+
     /* =========================
        PRINT
        ========================= */
@@ -785,81 +998,57 @@
   </div>
 </div>
 
-<div class="topbar">
-
-  <div
-    class="topbar-left"
-    id="topbarText"
-  ></div>
-
-  <div class="topbar-right">
-
-    <label class="paper-type-control" id="paperTypeControl" for="paperType">
-      Paper Type
-      <select id="paperType">
-        <option value="sticker">Sticker (Full Size)</option>
-        <option value="cards">Cards (Full Size)</option>
-      </select>
-    </label>
-
-    <button
-      class="edit-mode-toggle active"
-      id="editModeToggle"
-    >
-      Edit Mode
-    </button>
-
-    <button
-      class="btn-print"
-      id="printBtn"
-    >
-      Print / PDF
-    </button>
-
-  </div>
-
-</div>
-
-
 <div class="main-container">
 
   <aside class="sidebar">
 
     <div class="sidebar-header">
 
-      <h2 id="sidebarTitle">Names</h2>
+      <h2 id="sidebarTitle">LabelBaker</h2>
 
-      <form
-        class="add-name-form"
-        id="addNameForm"
-      >
+      <div class="entry-card" id="entryCard">
+        <img class="entry-logo" src="assets/mzt/milezerotours-wordmark-transparent.png" alt="Mile Zero Tours">
 
-        <div class="nametag-entry-fields" id="nametagEntryFields">
-          <input type="text" id="nameInput" placeholder="Enter first and last name..." autocomplete="off">
-        </div>
+        <form class="add-name-form" id="addNameForm">
 
-        <div class="address-entry-fields" id="addressEntryFields" hidden>
-          <input type="text" id="addressPreferredInput" placeholder="Preferred name">
-          <input type="text" id="addressLastInput" placeholder="Last name">
-          <input type="text" id="addressStreetInput" placeholder="Street address">
-          <input type="text" id="addressCityInput" placeholder="City">
-          <input type="text" id="addressProvinceInput" placeholder="Province">
-          <input type="text" id="addressPostalInput" placeholder="Postal code">
-        </div>
+          <div class="nametag-entry-fields" id="nametagEntryFields">
+            <input type="text" id="nameInput" placeholder="Enter a name" autocomplete="off">
+          </div>
 
-        <button type="submit">
-          Add Name
-        </button>
+          <div class="address-entry-fields" id="addressEntryFields" hidden>
+            <input type="text" id="addressPreferredInput" placeholder="Preferred name">
+            <input type="text" id="addressLastInput" placeholder="Last name">
+            <input type="text" id="addressStreetInput" placeholder="Street address">
+            <input type="text" id="addressCityInput" placeholder="City">
+            <input type="text" id="addressProvinceInput" placeholder="Province">
+            <input type="text" id="addressPostalInput" placeholder="Postal code">
+          </div>
 
-      </form>
+          <button type="submit">Add Name</button>
 
+        </form>
+      </div>
 
-      <!-- CSV IMPORT -->
+      <div id="topbarText" class="sidebar-status" aria-live="polite"></div>
+    </div>
 
-      <div
-        class="csv-drop-zone"
-        id="csvDropZone"
-      >
+    <section class="sidebar-settings">
+      <h3>Settings and tools</h3>
+
+      <div class="settings-controls">
+        <label class="paper-type-control" id="paperTypeControl" for="paperType">
+          Paper Type
+          <select id="paperType">
+            <option value="sticker">Sticker (Full Size)</option>
+            <option value="cards">Cards (Full Size)</option>
+          </select>
+        </label>
+
+        <button class="edit-mode-toggle active" id="editModeToggle" type="button">Edit Mode</button>
+        <button class="btn-print" id="printBtn" type="button">Print / PDF</button>
+      </div>
+
+      <div class="csv-drop-zone" id="csvDropZone">
 
         <strong>Drop CSV Here</strong>
 
@@ -884,9 +1073,11 @@
         class="csv-import-status"
         id="csvImportStatus"
       ></div>
-
-    </div>
-
+      <div class="sidebar-footer">
+        <button id="clearAllBtn" type="button">Clear All</button>
+        <div id="countDisplay"></div>
+      </div>
+    </section>
 
     <div class="sidebar-content">
 
@@ -897,16 +1088,6 @@
 
     </div>
 
-
-    <div class="sidebar-footer">
-
-      <button id="clearAllBtn">
-        Clear All
-      </button>
-
-      <div id="countDisplay"></div>
-
-    </div>
 
   </aside>
 
@@ -1180,6 +1361,11 @@ function splitName(fullName) {
       ? emptyIndex
       : labels.length;
 
+    const entryAnchor = document.getElementById(workflowMode === 'address' ? 'addressPreferredInput' : 'nameInput');
+    const entryRect = (workflowMode === 'address'
+      ? document.getElementById('entryCard')
+      : entryAnchor)?.getBoundingClientRect();
+
     if (emptyIndex !== -1) {
 
       labels[emptyIndex] =
@@ -1190,7 +1376,6 @@ function splitName(fullName) {
       labels.push(newValue);
     }
 
-    pendingLabelAnimations.add(addedIndex);
     playActionSound('add');
 
     normalizeLabels();
@@ -1200,7 +1385,48 @@ function splitName(fullName) {
     updateNamesList();
 
     document.querySelectorAll('#addNameForm input[type="text"]').forEach(input => { input.value = ''; });
-    document.getElementById(workflowMode === 'address' ? 'addressPreferredInput' : 'nameInput').focus();
+    const form = document.getElementById('addNameForm');
+    form.querySelectorAll('input, button').forEach(control => { control.disabled = true; });
+    animateAddedLabelFromEntry(addedIndex, entryRect, () => {
+      form.querySelectorAll('input, button').forEach(control => { control.disabled = false; });
+      entryAnchor.focus();
+    });
+  }
+
+
+  function animateAddedLabelFromEntry(index, originRect, onComplete) {
+    const card = document.getElementById('entryCard');
+    const label = document.querySelector(`.label[data-index="${index}"]`);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shouldAnimate = !reducedMotion && originRect && label;
+
+    if (shouldAnimate) {
+      card?.classList.add('entry-card-in-flight');
+      const target = label.getBoundingClientRect();
+      const zoom = parseFloat(getComputedStyle(label.closest('.page')).zoom) || 1;
+      const dx = (originRect.left - target.left) / zoom;
+      const dy = (originRect.top - target.top) / zoom;
+      const sx = originRect.width / target.width;
+      const sy = originRect.height / target.height;
+
+      label.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, transformOrigin: 'top left', opacity: 0.25 },
+        { transform: 'translate(0, 0) scale(1, 1)', transformOrigin: 'top left', opacity: 1 }
+      ], {
+        duration: 760,
+        easing: 'cubic-bezier(0.18, 0.72, 0.24, 1)'
+      });
+    }
+
+    if (card) {
+      setTimeout(() => {
+        card.classList.remove('entry-card-in-flight');
+        card.classList.remove('entry-card-pop');
+        void card.offsetWidth;
+        card.classList.add('entry-card-pop');
+        onComplete?.();
+      }, shouldAnimate ? 760 : 0);
+    } else onComplete?.();
   }
 
 
@@ -1401,14 +1627,9 @@ function importCSVText(csvText) {
 
   const findColumn = (...names) => headers.findIndex(header => names.includes(header));
 
-  const preferredIndex = findColumn('preferred name', 'pref name');
-
-  const firstIndex =
-    headers.indexOf(
-      'first name'
-    );
-
-  const lastIndex = findColumn('last name');
+  const preferredIndex = findColumn('preferred name', 'pref name', 'preferredname', 'prefname');
+  const firstIndex = findColumn('first name', 'firstname');
+  const lastIndex = findColumn('last name', 'lastname');
 
   if (preferredIndex === -1 && firstIndex === -1) {
     throw new Error(
@@ -1424,14 +1645,20 @@ function importCSVText(csvText) {
 
   const importedNames = [];
 
+  const addressColumns = workflowMode === 'address' ? {
+    street: findColumn('address', 'street address', 'street'),
+    city: findColumn('city'),
+    province: findColumn('province', 'prov'),
+    postalCode: findColumn('postal code', 'postal', 'postalcode', 'zip', 'zip code'),
+    provincePostal: findColumn('provpostal', 'prov postal', 'province postal', 'province postal code')
+  } : null;
+
   if (workflowMode === 'address') {
-    const requiredColumns = {
-      address: findColumn('address', 'street address'),
-      city: findColumn('city'),
-      province: findColumn('province', 'prov'),
-      postalCode: findColumn('postal code', 'postal', 'postalcode', 'zip', 'zip code')
-    };
-    const missing = Object.entries(requiredColumns).filter(([, index]) => index === -1).map(([key]) => key);
+    const missing = [];
+    if (addressColumns.street === -1) missing.push('Street or Address');
+    if (addressColumns.city === -1) missing.push('City');
+    if (addressColumns.province === -1 && addressColumns.provincePostal === -1) missing.push('Province or ProvPostal');
+    if (addressColumns.postalCode === -1 && addressColumns.provincePostal === -1) missing.push('Postal Code or ProvPostal');
     if (missing.length) {
       throw new Error(`Address CSV is missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}.`);
     }
@@ -1494,16 +1721,28 @@ function importCSVText(csvText) {
       Internal format:
         first[TAB]last
     */
-    const internalName = workflowMode === 'address'
-      ? {
-          preferredName: displayFirst,
-          lastName: last,
-          address: String(row[findColumn('address', 'street address')] ?? '').trim(),
-          city: String(row[findColumn('city')] ?? '').trim(),
-          province: String(row[findColumn('province', 'prov')] ?? '').trim(),
-          postalCode: String(row[findColumn('postal code', 'postal', 'postalcode', 'zip', 'zip code')] ?? '').trim()
-        }
-      : `${displayFirst}\t${last}`;
+    let internalName;
+    if (workflowMode === 'address') {
+      const combinedProvincePostal = addressColumns.provincePostal !== -1
+        ? String(row[addressColumns.provincePostal] ?? '').trim()
+        : '';
+      const provincePostalMatch = combinedProvincePostal.match(/^([A-Za-z]{2})\s*(.*)$/);
+
+      internalName = {
+        preferredName: displayFirst,
+        lastName: last,
+        address: String(row[addressColumns.street] ?? '').trim(),
+        city: String(row[addressColumns.city] ?? '').trim(),
+        province: addressColumns.province !== -1
+          ? String(row[addressColumns.province] ?? '').trim()
+          : provincePostalMatch?.[1] || '',
+        postalCode: addressColumns.postalCode !== -1
+          ? String(row[addressColumns.postalCode] ?? '').trim()
+          : provincePostalMatch?.[2]?.trim() || ''
+      };
+    } else {
+      internalName = `${displayFirst}\t${last}`;
+    }
 
     if (!hasLabelData(internalName)) continue;
 
@@ -1929,7 +2168,12 @@ function importCSVText(csvText) {
 
       return `
         <div class="empty-message">
-          <h1>LabelBaker</h1>
+          <div class="brand-lockup">
+            <div class="brand-monogram">LB</div>
+            <div class="brand-words"><span>LABEL</span><span>BAKER</span></div>
+          </div>
+          <div class="brand-version">V1.0.0</div>
+          <div class="brand-copyright">2026 MileZeroTours LTD</div>
         </div>
       `;
     }
@@ -2112,6 +2356,8 @@ function importCSVText(csvText) {
 
 
   function render() {
+
+    document.body.classList.toggle('has-labels', labels.some(hasLabelData));
 
     document.getElementById(
       'output'
@@ -2996,14 +3242,15 @@ function importCSVText(csvText) {
 
     const isAddress = mode === 'address';
     document.getElementById('startupScreen').hidden = true;
+    document.body.classList.toggle('workflow-nametag', !isAddress);
     document.getElementById('nametagEntryFields').hidden = isAddress;
     document.getElementById('addressEntryFields').hidden = !isAddress;
     document.getElementById('paperTypeControl').hidden = isAddress;
-    document.getElementById('sidebarTitle').textContent = isAddress ? 'Address Labels' : 'Names';
+    document.getElementById('sidebarTitle').textContent = 'LabelBaker';
     const newPageDropZone = document.querySelector('.new-page-drop-zone');
     if (newPageDropZone) newPageDropZone.textContent = 'Drag a label here to create a new page';
     document.getElementById('csvHelpText').textContent = isAddress
-      ? 'Preferred Name, Last Name, Address, City, Province, Postal Code'
+      ? 'FirstName, LastName, Street, City, ProvPostal'
       : 'Preferred Name + Last Name';
     document.getElementById('addNameForm').querySelector('button[type="submit"]').textContent = isAddress
       ? 'Add Address'
@@ -3011,6 +3258,7 @@ function importCSVText(csvText) {
 
     render();
     updateNamesList();
+    document.getElementById(isAddress ? 'addressPreferredInput' : 'nameInput').focus();
   }
 
 
