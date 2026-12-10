@@ -45,13 +45,13 @@
       --edge: #790000;
       --shadow: #590000;
 
-      min-height: clamp(145px, 28vw, 230px);
+      min-height: clamp(145px, 24vw, 210px);
       border: 8px solid var(--edge);
       border-radius: 24px;
       background: var(--face);
       color: white;
       cursor: pointer;
-      font-size: clamp(28px, 6vw, 58px);
+      font-size: clamp(26px, 5.5vw, 54px);
       font-weight: 900;
       line-height: 1;
       text-shadow: 0 4px 0 var(--shadow);
@@ -68,6 +68,11 @@
     .sound-button.playing {
       transform: translateY(11px);
       box-shadow: 0 3px 0 var(--edge), 0 16px 24px #0007;
+    }
+
+    .sound-button:focus-visible {
+      outline: 3px solid white;
+      outline-offset: 5px;
     }
 
     .tesler {
@@ -92,6 +97,12 @@
       --face: #8b42d6;
       --edge: #512084;
       --shadow: #39145d;
+    }
+
+    .bing-bong {
+      --face: #18a999;
+      --edge: #0d665d;
+      --shadow: #08443e;
     }
 
     .flash {
@@ -151,16 +162,16 @@
       }
 
       .sound-button {
-        min-height: 150px;
+        min-height: 140px;
         border-width: 6px;
         border-radius: 18px;
-        font-size: clamp(24px, 7vw, 36px);
+        font-size: clamp(22px, 6vw, 34px);
       }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        transition-duration: 0.01ms !important;
+      .sound-button {
+        transition-duration: 0.01ms;
       }
     }
   </style>
@@ -185,6 +196,10 @@
       <button class="sound-button autism" type="button"
         data-sound="https://www.myinstants.com/media/sounds/autism-tomorrow-trump.mp3"
         data-flash="#8b42d6">AUTISM</button>
+
+      <button class="sound-button bing-bong" type="button"
+        data-sound="https://www.myinstants.com/media/sounds/donald-trump-bing-bong-sound-effect_lTRFmBB.mp3"
+        data-flash="#18a999">BING BONG</button>
     </div>
   </main>
 
@@ -205,6 +220,7 @@
 
     let clicks = 0;
     let currentAudio = null;
+    let activeButton = null;
 
     buttons.forEach((button) => {
       button.addEventListener("click", async () => {
@@ -214,18 +230,19 @@
         if (currentAudio) {
           currentAudio.pause();
           currentAudio.currentTime = 0;
+          activeButton?.classList.remove("playing");
         }
 
+        activeButton = button;
         currentAudio = new Audio(button.dataset.sound);
-        currentAudio.preload = "auto";
 
         try {
           await currentAudio.play();
+          button.classList.add("playing");
         } catch (error) {
           console.warn("Could not play the sound:", error);
         }
 
-        button.classList.add("playing");
         currentAudio.addEventListener("ended", () => {
           button.classList.remove("playing");
         }, { once: true });
