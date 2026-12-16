@@ -506,6 +506,11 @@
     <div class="dialog-inner">
       <h2 id="cloudsync-title">CloudSync Setup</h2>
       <p>Enter the same six-digit code on both computers. Keep it private: anyone who knows it may be able to access your synced profile.</p>
+      <fieldset id="cloudsync-role" class="field">
+        <legend>Which computer is this?</legend>
+        <label><input type="radio" name="cloudsync-role" value="master" checked> Master computer — use this computer’s profile and messages as the starting point</label><br>
+        <label><input type="radio" name="cloudsync-role" value="join"> Second computer — receive the master computer’s starting data</label>
+      </fieldset>
       <label for="cloudsync-code">Six-digit code</label>
       <input id="cloudsync-code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off">
       <p id="cloudsync-status" role="status" aria-live="polite">Not connected.</p>
@@ -519,7 +524,7 @@
   <dialog id="cloudsync-review" aria-labelledby="cloudsync-review-title">
     <div class="dialog-inner">
       <h2 id="cloudsync-review-title">Updates found</h2>
-      <p>Do you want to apply changes from the other computer?</p>
+      <p id="cloudsync-review-description">Do you want to apply changes from the other computer?</p>
       <ul id="cloudsync-changes"></ul>
       <div class="dialog-actions">
         <button id="cloudsync-decline" type="button">Not now</button>
@@ -1972,6 +1977,7 @@
       function cloudUi(message) {
         document.getElementById('cloudsync-connect').hidden=!!cloudDevice;
         document.getElementById('cloudsync-code').disabled=!!cloudDevice;
+        document.getElementById('cloudsync-role').hidden=!!cloudDevice;
         document.getElementById('cloudsync-disconnect').hidden=!cloudDevice;
         cloudStatus.textContent=message || (cloudDevice?'Connected. Local changes sync automatically.':'Not connected.');
       }
@@ -2006,13 +2012,19 @@
       }
       function cloudOffer(remote) {
         cloudPending=remote;
+        document.getElementById('cloudsync-review-description').textContent=cloudDevice?.initialPending?'Use the master computer’s profile and messages as this computer’s starting data? The current profile and saved messages on this computer will be replaced.':'Do you want to apply changes from the other computer?';
         const list=document.getElementById('cloudsync-changes'); list.replaceChildren();
-        for (const label of cloudListChanges(remote.profile.data)) { const item=document.createElement('li'); item.textContent=label; list.append(item); }
+        const changes=cloudListChanges(remote.profile.data);
+        if (cloudDevice?.initialPending) changes.push('Saved messages and their dismissed or deleted status will be replaced with the master computer’s');
+        if (!changes.length) changes.push('The profiles already match');
+        for (const label of changes) { const item=document.createElement('li'); item.textContent=label; list.append(item); }
         if (cloudDialog.open) cloudDialog.close();
         if (!cloudReview.open) cloudReview.showModal();
       }
       function cloudApply(remote) {
         const previous=cloudData();
+        const previousMessages=Object.fromEntries([...cloudMessageKeys].map(key=>[key,localStorage.getItem(key)]));
+        const previousDevice={...cloudDevice};
         try {
           Object.keys(previous).forEach(key=>localStorage.removeItem(key));
           for (const [key,value] of Object.entries(remote.profile.data)) {
@@ -2020,16 +2032,27 @@
             if (!isMzcStorageKey(key) || typeof value!=='string') throw new Error('Invalid profile data');
             localStorage.setItem(key,value);
           }
-          cloudDevice.version=remote.version; cloudDevice.baseline=cloudFingerprint(cloudData()); cloudSave();
+          if (cloudDevice.initialPending) {
+            const messages=remote.messages;
+            if (!messages || !messages.events || !Array.isArray(messages.dismissed) || !Array.isArray(messages.deleted)) throw new Error('Invalid master message data');
+            const deleted=new Set(messages.deleted);
+            const items=Object.entries(messages.events).filter(([id])=>!deleted.has(id)).map(([,item])=>item);
+            localStorage.setItem(seenUpdatesKey,JSON.stringify(items));
+            localStorage.setItem(dismissedNotificationsKey,JSON.stringify(messages.dismissed));
+            localStorage.setItem(purgedUpdatesKey,JSON.stringify(messages.deleted));
+          }
+          cloudDevice.version=remote.version; cloudDevice.baseline=cloudFingerprint(cloudData()); cloudDevice.initialPending=false; cloudSave();
         } catch(error) {
           Object.keys(cloudData()).forEach(key=>localStorage.removeItem(key));
           Object.entries(previous).forEach(([key,value])=>localStorage.setItem(key,value));
+          Object.entries(previousMessages).forEach(([key,value])=>value===null?localStorage.removeItem(key):localStorage.setItem(key,value));
+          cloudDevice=previousDevice;
           alert('Could not apply the profile. Your previous data was restored. '+error.message); return;
         }
         location.reload();
       }
       async function cloudTick(startup=false) {
-        if (!cloudDevice || cloudBusy || cloudPending) return;
+        if (!cloudDevice || cloudDevice.initialPending || cloudBusy || cloudPending) return;
         cloudBusy=true;
         try {
           const remote=await cloudRequest('/profile');
@@ -2050,7 +2073,7 @@
       }
       let cloudMessagesBusy=false;
       async function cloudMessageTick() {
-        if (!cloudDevice || cloudMessagesBusy) return;
+        if (!cloudDevice || cloudDevice.initialPending || cloudMessagesBusy) return;
         cloudMessagesBusy=true;
         try {
           const events=Object.fromEntries(loadSeenUpdates().map(item=>[deviceEventId(item),item]));
@@ -2073,9 +2096,21 @@
         } catch(error) { console.warn('CloudSync message sync failed:',error.message); cloudUi('Message sync is unavailable. Changes remain on this computer and will retry.'); }
         finally { cloudMessagesBusy=false; }
       }
+      async function cloudInitialReview() {
+        if (!cloudDevice?.initialPending || cloudBusy) return;
+        cloudBusy=true;
+        try {
+          const [remote,messages]=await Promise.all([cloudRequest('/profile'),cloudRequest('/messages')]);
+          remote.profile.data=Object.fromEntries(Object.entries(remote.profile.data).filter(([key])=>!cloudMessageKeys.has(key)).sort(([a],[b])=>a.localeCompare(b)));
+          remote.messages=messages;
+          cloudOffer(remote);
+        } catch(error) { cloudUi('Could not load the master computer’s data. Open CloudSync Setup to retry.'); }
+        finally { cloudBusy=false; }
+      }
       document.getElementById('cloudsync-open').addEventListener('click',()=>{
         cloudUi();
-        if (cloudPending) cloudOffer(cloudPending); else { cloudDialog.showModal(); void cloudTick(true); }
+        if (cloudDevice?.initialPending) { cloudDialog.showModal(); void cloudInitialReview(); }
+        else if (cloudPending) cloudOffer(cloudPending); else { cloudDialog.showModal(); void cloudTick(true); }
       });
       document.getElementById('cloudsync-close').addEventListener('click',()=>cloudDialog.close());
       document.getElementById('cloudsync-connect').addEventListener('click',async()=>{
@@ -2083,13 +2118,13 @@
         if (!/^\d{6}$/.test(code)) { cloudUi('Enter a six-digit code.'); return; }
         try {
           const local=cloudData();
-          const result=await cloudRequest('/connect','POST',{code,profile:cloudProfile(local)},null);
-          cloudDevice={token:result.token,version:result.created?result.version:0,baseline:cloudFingerprint(local)}; cloudSave();
+          const role=document.querySelector('input[name="cloudsync-role"]:checked').value;
+          const messages={events:Object.fromEntries(loadSeenUpdates().map(item=>[deviceEventId(item),item])),dismissed:[...dismissedNotificationIds],deleted:[...purgedUpdateIds]};
+          const result=await cloudRequest('/connect','POST',{code,role,profile:cloudProfile(local),...(role==='master'?{messages}:{})},null);
+          cloudDevice={token:result.token,version:result.created?result.version:0,baseline:cloudFingerprint(local),initialPending:role==='join'}; cloudSave();
           document.getElementById('cloudsync-code').value='';
-          result.profile.data=Object.fromEntries(Object.entries(result.profile.data).filter(([key])=>!cloudMessageKeys.has(key)).sort(([a],[b])=>a.localeCompare(b)));
-          void cloudMessageTick();
-          if (!result.created && !cloudSame(local,result.profile.data)) cloudOffer(result);
-          else cloudUi('Connected. Set the same code on the other computer.');
+          if (cloudDevice.initialPending) await cloudInitialReview();
+          else cloudUi('Master computer connected. Enter the same code on the second computer.');
         } catch(error) { cloudUi(error.message); }
       });
       document.getElementById('cloudsync-disconnect').addEventListener('click',async()=>{
@@ -2126,8 +2161,8 @@
       applyFilter();
       showNextDaveAlert();
       cloudStarted=true;
-      void cloudTick(true);
-      void cloudMessageTick();
+      if (cloudDevice?.initialPending) void cloudInitialReview();
+      else { void cloudTick(true); void cloudMessageTick(); }
     })();
   </script>
 </body>
