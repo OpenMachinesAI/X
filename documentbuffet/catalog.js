@@ -1,0 +1,821 @@
+"use strict";
+
+const api = "https://api.milezerotours.com";
+const $ = id => document.getElementById(id);
+const value = (row, index) => String(row[index] ?? "").trim();
+const key = text => text.trim().toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, " ");
+const isTrue = text => /^(true|yes|1)$/i.test(text);
+const escapeHtml = text => String(text).replace(/[&<>"']/g, char => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[char]);
+const money = text => text && !/^\$?0(?:\.00)?$/.test(text) ? "$" + text.replace(/^\$/, "") : "";
+
+let rows = [];
+let model;
+let requestNumber = 0;
+const fields = ["title", "hero", "itinerary", "included", "hotels", "notes"];
+const photoHeight = 127;
+const minPhotoHeight = 90;
+const photoGap = 8;
+
+// Sheet cells may contain legacy HTML. Keep their readable content and discard
+// styles, active elements, URLs and embedded media before building print markup.
+function sheetText(raw) {
+  const template = document.createElement("template");
+  template.innerHTML = raw;
+  template.content.querySelectorAll("script,style,template,iframe,object,svg").forEach(node => node.remove());
+  template.content.querySelectorAll("br").forEach(node => node.replaceWith("\n"));
+  template.content.querySelectorAll("p,li,div,h1,h2,h3,h4,section,ul,ol").forEach(node => {
+    node.before("\n");
+    node.after("\n");
+  });
+  return template.content.textContent.replace(/\r/g, "").split("\n")
+    .map(line => line.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+}
+
+function noteText(raw) {
+  const marker = raw.match(/^\s*<NoteType=(TXT|HTML)>\s*/i);
+  const body = marker ? raw.slice(marker[0].length) : raw;
+  return marker?.[1].toUpperCase() === "TXT" ? body.trim() : sheetText(body);
+}
+
+function itineraryText(raw) {
+  // Some exports use </br> for line breaks and omit a break before the meal.
+  return sheetText(raw.replace(/<\/br\s*>/gi, "<br>")
+    .replace(/<(?:strong|b)(\s[^>]*)?>\s*(?=Day\s+\d+\b|Today[’']s\b)/gi, "<br>"));
+}
+
+function inclusionText(raw) {
+  return sheetText(raw).replace(/(Airport|Heritage Centre)(?=Transportation (?:on|by) deluxe charter vehicle)/g, "$1\n");
+}
+
+function photoUrl(raw) {
+  try {
+    const url = new URL(raw);
+    return /^https?:$/.test(url.protocol) ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+async function getJson(url) {
+  const response = await fetch(url, {signal: AbortSignal.timeout(15000)});
+  if (!response.ok) throw new Error("The tour API returned " + response.status + ".");
+  return response.json();
+}
+
+const photoChecks = new Map();
+
+function checkPhoto(url) {
+  if (!photoChecks.has(url)) {
+    const check = new Promise(resolve => {
+      const image = new Image();
+      const timer = setTimeout(() => {
+        image.onload = image.onerror = null;
+        image.removeAttribute("src");
+        resolve(null);
+      }, 5000);
+      image.crossOrigin = "anonymous";
+      image.onerror = () => {
+        if (image.crossOrigin) {
+          // A valid image can still render when its server forbids canvas access.
+          image.removeAttribute("crossorigin");
+          image.src = url;
+          return;
+        }
+        clearTimeout(timer);
+        resolve(null);
+      };
+      image.onload = () => {
+        clearTimeout(timer);
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 16;
+        const ctx = canvas.getContext("2d");
+        try {
+          const size = Math.min(image.naturalWidth, image.naturalHeight);
+          ctx.drawImage(image, (image.naturalWidth - size) / 2, (image.naturalHeight - size) / 2, size, size, 0, 0, 16, 16);
+          resolve(ctx.getImageData(0, 0, 16, 16).data);
+        } catch {
+          resolve(new Uint8Array());
+        }
+      };
+      image.src = url;
+    });
+    photoChecks.set(url, check);
+    check.then(result => { if (!result) photoChecks.delete(url); });
+  }
+  return photoChecks.get(url);
+}
+
+function samePhoto(a, b) {
+  return a.length && a.length === b.length &&
+    a.reduce((difference, pixel, index) => difference + Math.abs(pixel - b[index]), 0) / a.length < 3;
+}
+
+function mayUseThirdPage(row, itineraryLength = value(row, 22).length) {
+  return isTrue(value(row, 39)) || parseInt(value(row, 2), 10) >= 18 || itineraryLength >= 15000;
+}
+
+async function tourPhotos(row) {
+  let name = value(row, 0).replace(/^\d+\s*[-–—]\s*/, "");
+  const match = value(row, 28).match(/\/imageget\/([^/?]+)\.json(?:[?#]|$)/i);
+  if (match) {
+    try { name = decodeURIComponent(match[1]); } catch { /* Use the tour code name. */ }
+  }
+  const data = await getJson(api + "/imagelist/" + encodeURIComponent(name) + ".json");
+  const images = (Array.isArray(data.images) ? data.images : []).map(item => {
+    if (typeof item.url !== "string" || !item.url.startsWith("/imageserve/")) return null;
+    return {type: item.type, url: photoUrl(api + item.url)};
+  }).filter(item => item?.url);
+  const hero = images.find(item => item.type === "banner") || images.find(item => item.type === "cover");
+  const candidates = [...new Set(images.filter(item => /^carousel-/.test(item.type)).map(item => item.url))]
+    .filter(url => url !== hero?.url);
+  const gallery = [];
+  const limit = mayUseThirdPage(row) ? 6 : 3;
+  const signatures = hero ? [await checkPhoto(hero.url)].filter(Boolean) : [];
+  for (let i = 0; i < candidates.length && gallery.length < limit; i += 4) {
+    const batch = candidates.slice(i, i + 4);
+    const results = await Promise.all(batch.map(checkPhoto));
+    results.forEach((signature, index) => {
+      if (!signature || gallery.length >= limit || signatures.some(other => samePhoto(signature, other))) return;
+      signatures.push(signature);
+      gallery.push(batch[index]);
+    });
+  }
+  return {hero: hero?.url || "", gallery};
+}
+
+function siblingsFor(row) {
+  const series = key(value(row, 38));
+  const title = key(value(row, 1));
+  const departures = rows.filter(other => {
+    const otherSeries = key(value(other, 38));
+    return other === row || (series && otherSeries ? series === otherSeries : title === key(value(other, 1)));
+  }).sort((a, b) => (Date.parse(value(a, 3)) || 0) - (Date.parse(value(b, 3)) || 0));
+  return [...new Set(departures.map(other => {
+    const dates = value(other, 5) || [value(other, 3), value(other, 4)].filter(Boolean).join(" – ");
+    const from = value(other, 19);
+    return dates && [dates, from].filter(Boolean).join(" · ");
+  }).filter(Boolean))];
+}
+
+function piece(title, html, style = "") {
+  return '<section class="piece ' + style + '">' +
+    (title ? "<h2>" + escapeHtml(title) + "</h2>" : "") + html + "</section>";
+}
+
+function paragraph(text) {
+  return text ? "<p>" + escapeHtml(text) + "</p>" : "";
+}
+
+function policyParagraphs(text) {
+  return text.split("\n").filter(line => line.trim()).map(line => {
+    const label = line.match(/^(\p{L}[\p{L}\s/&’'()-]{0,55}:)\s*(.*)$/u);
+    if (!label) return paragraph(line);
+    return "<p><strong>" + escapeHtml(label[1]) + "</strong>" +
+      (label[2] ? " " + escapeHtml(label[2]) : "") + "</p>";
+  }).join("");
+}
+
+function summaryEntries(text, kind) {
+  const entries = text.split("\n").filter(line => line.trim()).map(line => [line]);
+  if (kind === "hotels") {
+    for (let i = 0; i + 1 < entries.length; i++) {
+      if (/^Days?\s+\d/i.test(entries[i][0]) && !/^Days?\s+\d/i.test(entries[i + 1][0])) {
+        entries[i].push(...entries.splice(i + 1, 1)[0]);
+      }
+    }
+  }
+  return entries.map((lines, i) => ({kind, lines, first: i === 0}));
+}
+
+function appendPiece(column, block) {
+  if (typeof block === "string") {
+    column.insertAdjacentHTML("beforeend", block);
+    const element = column.lastElementChild;
+    return () => element.remove();
+  }
+
+  const previous = column.lastElementChild;
+  const existing = previous?.classList.contains("summary");
+  const panel = existing ? previous : document.createElement("section");
+  if (!existing) {
+    panel.className = "piece inset summary";
+    column.append(panel);
+  }
+  const additions = [];
+  if (block.first) {
+    const heading = document.createElement("h2");
+    heading.textContent = block.kind === "included" ? "What’s included" : "Accommodations";
+    panel.append(heading);
+    additions.push(heading);
+  }
+  if (block.kind === "included") {
+    let items = panel.lastElementChild;
+    if (items?.tagName !== "UL") {
+      items = document.createElement("ul");
+      panel.append(items);
+      additions.push(items);
+    }
+    const item = document.createElement("li");
+    item.textContent = block.lines[0];
+    items.append(item);
+    additions.push(item);
+  } else {
+    const entry = document.createElement("p");
+    entry.className = "hotel-entry";
+    entry.textContent = block.lines.join("\n");
+    panel.append(entry);
+    additions.push(entry);
+  }
+  return () => {
+    if (!existing) panel.remove();
+    else additions.forEach(element => element.remove());
+  };
+}
+
+const monthName = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+const weekdayName = "(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)";
+const dayOfMonth = "(?:0?[1-9]|[12]\\d|3[01])(?:st|nd|rd|th)?";
+const calendarDate = "(?:" + monthName + "\\.?\\s+" + dayOfMonth + "|" + dayOfMonth + "\\s+" + monthName + "\\.?)(?:,?\\s+\\d{4})?";
+const datePrefix = new RegExp("^\\(?\\s*(?:" + weekdayName + "\\.?[,]?\\s+)?(?:" +
+  calendarDate + "|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/(?:\\d{4}|\\d{2}))(?![\\w/])\\s*\\)?", "i");
+
+function formatDayHeading(line) {
+  const match = line.match(/^Day\s+(\d+)\b\s*(?:[-–—:]\s*)?(.*)$/i);
+  if (!match) return line;
+  const [, day, heading] = match;
+  const route = heading.replace(datePrefix, "").replace(/^[\s:–—-]+/, "").trim();
+  return route ? "Day " + day + " – " + route : "Day " + day;
+}
+
+function itineraryPieces(text) {
+  const blocks = [];
+  let title = "Itinerary";
+  let content = "";
+  for (const line of text.split("\n").filter(line => line.trim())) {
+    if (/^Day\s+\d+(?=\D|$)/i.test(line)) {
+      if (content || title !== "Itinerary") blocks.push(piece(title, content));
+      title = formatDayHeading(line);
+      content = "";
+    } else if (/^Today[’']s\b.*\bincluded\b/i.test(line)) {
+      content += "<p><strong>" + escapeHtml(line) + "</strong></p>";
+    } else {
+      content += paragraph(line);
+    }
+  }
+  if (content || title !== "Itinerary") blocks.push(piece(title, content));
+  return blocks;
+}
+
+function documentPieces(doc) {
+  const {row} = doc;
+  const inclusions = summaryEntries(doc.included, "included");
+  const hotels = summaryEntries(doc.hotels, "hotels");
+  const blocks = [];
+  const blurb = value(row, 21);
+  if (blurb && !/^(false|true)$/i.test(blurb)) blocks.push(piece("Overview", paragraph(sheetText(blurb))));
+  blocks.push(...itineraryPieces(doc.itinerary));
+
+  const departures = doc.departures.length ? piece("Departure dates", doc.departures.map(paragraph).join("") +
+    (doc.departures.length > 1 ? paragraph("Pricing, itinerary and policies shown are for the selected departure.") : ""), "facts") : "";
+  if (departures) blocks.push(departures);
+  const policies = sheetText(value(row, 25));
+  if (policies) blocks.push(piece("Tour policies", policyParagraphs(policies), "facts tour-policies"));
+  const cancellation = sheetText(value(row, 32));
+  if (cancellation && !/cancellation policy/i.test(policies)) {
+    blocks.push(piece("Cancellation policy", paragraph(cancellation), "facts"));
+  }
+  const offer = value(row, 37);
+  if (offer && !/early booking/i.test(policies)) {
+    blocks.push(piece("Early booking", paragraph(money(offer)), "facts"));
+  }
+  if (doc.notes) blocks.push(piece("Notes", paragraph(doc.notes), "facts"));
+  return {inclusions, hotels, blocks, departures};
+}
+
+function frontTourDetails(row) {
+  const details = [
+    ["Own air deduct", money(value(row, 11)), "full-width"],
+    ["Capacity", value(row, 12), "full-width"],
+    ["Depart from", value(row, 19), "full-width"]
+  ].filter(([, text]) => text);
+  if (!details.length) return "";
+  const items = details.map(([label, text, style = ""]) =>
+    '<div class="' + style + '"><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(text) + '</dd></div>');
+  return piece("Tour details", '<dl class="tour-facts">' + items.join("") + "</dl>", "facts");
+}
+
+function bannerPricing(row) {
+  const price = money(value(row, 6));
+  const adjustments = [["Single add", money(value(row, 7))], ["Triple deduct", money(value(row, 8))]]
+    .filter(([, amount]) => amount);
+  if (!price && !adjustments.length) return "";
+  return '<div class="banner-pricing">' +
+    (price ? '<div class="banner-price">From <strong>' + escapeHtml(price) + '</strong> per person</div>' : "") +
+    adjustments.map(([label, amount]) => "<div>" + label + " " + escapeHtml(amount) + "</div>").join("") +
+    "</div>";
+}
+
+function createPage(doc, index, size, heroHeight) {
+  const page = document.createElement("article");
+  page.className = size <= 7 ? "page compact" : "page";
+  page.id = "page-" + (index + 1);
+  page.style.fontSize = size + "pt";
+  page.style.setProperty("--hero-height", heroHeight + "in");
+  const title = escapeHtml(doc.title);
+  const badge = doc.short ? "Short Escape" : isTrue(value(doc.row, 39)) ? "Combination" : "";
+  const duration = value(doc.row, 2);
+  const subtitle = duration ? escapeHtml(duration) + " days" : "";
+  page.innerHTML = (index === 0
+    ? '<header class="hero">' +
+      '<div class="title-band"><div class="banner-title"><h1>' + title + "</h1>" + subtitle +
+      (badge ? "<b>" + badge + "</b>" : "") + "</div>" + bannerPricing(doc.row) + "</div></header>"
+    : '<header class="running">' + title + "</header>") +
+    '<div class="columns"><div class="column"></div><div class="column"></div><div class="column">' +
+    (index === 0 ? frontTourDetails(doc.row) : "") + "</div></div>" +
+    "<footer>Mile Zero Tours Ltd. · 108-1175 Cook Street, Victoria BC V8V 4A1 · (250) 590 0811<br>" +
+    "www.MileZeroTours.com · CPBC LIC#67275 · Page " + (index + 1) + "</footer>";
+  return page;
+}
+
+function fits(column) {
+  return !column.lastElementChild ||
+    column.lastElementChild.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom + 0.5;
+}
+
+function pack(doc, {inclusions, hotels, blocks, departures}, size, heroHeight, minimum, photoRow = null) {
+  const staging = document.createElement("div");
+  staging.className = "measuring";
+  document.body.append(staging);
+  const pages = [];
+  let inclusionCursor = 0;
+  let hotelCursor = 0;
+  let cursor = 0;
+  let flow = blocks;
+  let oversized = false;
+
+  function fillColumn(page, column, items, start, end, allowOversized) {
+    let next = start;
+    while (next < end) {
+      const wasEmpty = !column.lastElementChild;
+      const undo = appendPiece(column, items[next]);
+      const section = column.lastElementChild;
+      if (column.lastElementChild.classList.contains("tour-policies") && column.querySelector(".hotel-entry")) {
+        undo();
+        break;
+      }
+      if (!fits(column)) {
+        if (wasEmpty && allowOversized) {
+          // Preserve an oversized block in the preview while disabling print.
+          oversized = true;
+          page.style.height = Math.ceil(page.offsetHeight + column.scrollHeight - column.clientHeight + 4) + "px";
+          next++;
+        } else {
+          undo();
+        }
+        break;
+      }
+      next++;
+    }
+    return next;
+  }
+
+  function fillHotels(page, column) {
+    const wasEmpty = !column.lastElementChild;
+    const entries = hotels.slice(hotelCursor);
+    const undo = entries.map(entry => appendPiece(column, entry));
+    if (fits(column)) return hotels.length;
+    undo.reverse().forEach(remove => remove());
+    // Only split the hotel list when it exceeds a whole continuation column.
+    if (wasEmpty && pages.length > 1) {
+      return fillColumn(page, column, hotels, hotelCursor, hotels.length, true);
+    }
+    return hotelCursor;
+  }
+
+  while (inclusionCursor < inclusions.length || hotelCursor < hotels.length || cursor < flow.length || pages.length < minimum) {
+    const reserveHere = photoRow?.page === pages.length + 1;
+    const page = createPage(doc, pages.length, reserveHere ? photoRow.size : size, heroHeight);
+    pages.push(page);
+    staging.append(page);
+    const grid = page.querySelector(".columns");
+    if (reserveHere) {
+      grid.style.paddingBottom = photoRow.height + photoGap + "px";
+    }
+    const columns = [...page.querySelectorAll(".column")];
+    // The reference material has its own column. The itinerary starts beside
+    // it, and can use all three columns after the reference list is finished.
+    const referenceColumn = columns[0];
+    const hasReference = inclusionCursor < inclusions.length || hotelCursor < hotels.length;
+    const summaryColumns = doc.short ? 2 : 1;
+    for (let i = 0; i < summaryColumns; i++) {
+      const column = columns[i];
+      inclusionCursor = fillColumn(page, column, inclusions, inclusionCursor, inclusions.length, true);
+      if (inclusionCursor === inclusions.length && hotelCursor < hotels.length) {
+        hotelCursor = fillHotels(page, column);
+      }
+      if (inclusionCursor === inclusions.length && hotelCursor === hotels.length) break;
+    }
+    if (!doc.short && pages.length === 1 && hasReference) {
+      const details = columns[2].firstElementChild;
+      if (details) {
+        referenceColumn.append(details);
+        if (!fits(referenceColumn)) columns[2].prepend(details);
+      }
+      if (departures) {
+        const undo = appendPiece(referenceColumn, departures);
+        if (fits(referenceColumn)) flow = flow.filter(block => block !== departures);
+        else undo();
+      }
+    }
+    const referenceContinues = inclusionCursor < inclusions.length || hotelCursor < hotels.length;
+    const keepSidebar = !doc.short && hasReference && (pages.length === 1 || referenceContinues);
+    const bodyColumns = keepSidebar ? columns.slice(1) : columns;
+    const limit = Math.min(flow.length, cursor + Math.ceil((flow.length - cursor) / Math.max(1, minimum - pages.length + 1)));
+    const firstEmpty = bodyColumns.find(column => !column.lastElementChild);
+    for (const column of bodyColumns) {
+      cursor = fillColumn(page, column, flow, cursor, limit, column === firstEmpty);
+      if (pages.length > 1 &&
+          [...column.querySelectorAll(":scope > .piece > h2")].some(heading => /^Day \d+\b/i.test(heading.textContent))) {
+        // Keep the chronological entry point at the top of the column.
+        const reference = column.querySelector(":scope > .summary");
+        if (reference) column.append(reference);
+      }
+    }
+  }
+  pages.forEach(page => page.querySelector(".columns").style.removeProperty("padding-bottom"));
+  const spaces = [...pages.at(-1).querySelectorAll(".column")].map(photoSpace).sort((a, b) => b - a);
+  const bottomRowSpace = spaces[Math.max(0, Math.min(doc.gallery.length, 3) - 1)];
+  staging.remove();
+  return {pages, oversized, bottomRowSpace};
+}
+
+let photoSelection;
+let cropDrag;
+const cropFrame = $("crop-frame");
+const cropImage = $("crop-preview");
+const cropZoom = $("crop-zoom");
+const defaultCrop = {zoom: 1, x: 50, y: 50};
+let draftCrop = {...defaultCrop};
+
+function applyPhotoCrop(image, {x, y, zoom} = defaultCrop) {
+  const position = x + "% " + y + "%";
+  image.style.objectPosition = position;
+  image.style.transformOrigin = position;
+  image.style.transform = "scale(" + zoom + ")";
+}
+
+function setCrop(crop) {
+  draftCrop = {...crop};
+  cropZoom.value = draftCrop.zoom;
+  applyPhotoCrop(cropImage, draftCrop);
+}
+
+function setCropPreview(url) {
+  if (url) cropImage.src = url;
+  else cropImage.removeAttribute("src");
+  $("apply-crop").disabled = !url;
+}
+
+function photoControl(index) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = index === null ? "photo-control" : "photo-control photo piece";
+  const label = index === null ? "Edit banner photo" : "Edit tour photo " + (index + 1);
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  const image = document.createElement("img");
+  image.alt = "";
+  const url = index === null ? model.heroOverride || photoUrl(model.hero) : model.gallery[index];
+  if (url) image.src = url;
+  applyPhotoCrop(image, model.crops.get(index));
+  button.append(image);
+  button.addEventListener("click", () => {
+    const url = image.getAttribute("src") || "";
+    photoSelection = {doc: model, index, image};
+    $("photo-editor").style.setProperty("--crop-ratio", button.offsetWidth / button.offsetHeight);
+    $("crop-status").textContent = "";
+    setCrop(model.crops.get(index) || defaultCrop);
+    setCropPreview(url);
+    $("photo-editor").showModal();
+  });
+  return button;
+}
+
+function panCrop(dx, dy) {
+  if (!cropImage.naturalWidth || !cropImage.naturalHeight) return;
+  const {width, height} = cropFrame.getBoundingClientRect();
+  const scale = Math.max(width / cropImage.naturalWidth, height / cropImage.naturalHeight) * draftCrop.zoom;
+  const overflowX = cropImage.naturalWidth * scale - width;
+  const overflowY = cropImage.naturalHeight * scale - height;
+  const shifted = (position, delta, overflow) =>
+    overflow > 0.5 ? Math.max(0, Math.min(100, position - delta * 100 / overflow)) : position;
+  draftCrop.x = shifted(draftCrop.x, dx, overflowX);
+  draftCrop.y = shifted(draftCrop.y, dy, overflowY);
+  applyPhotoCrop(cropImage, draftCrop);
+}
+
+cropZoom.addEventListener("input", () => {
+  draftCrop.zoom = Number(cropZoom.value);
+  applyPhotoCrop(cropImage, draftCrop);
+});
+cropFrame.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || cropDrag || !cropImage.naturalWidth) return;
+  cropDrag = {id: event.pointerId, x: event.clientX, y: event.clientY};
+  cropFrame.setPointerCapture(event.pointerId);
+  cropFrame.classList.add("dragging");
+});
+cropFrame.addEventListener("pointermove", event => {
+  if (cropDrag?.id !== event.pointerId) return;
+  panCrop(event.clientX - cropDrag.x, event.clientY - cropDrag.y);
+  cropDrag.x = event.clientX;
+  cropDrag.y = event.clientY;
+});
+cropFrame.addEventListener("lostpointercapture", event => {
+  if (cropDrag?.id !== event.pointerId) return;
+  cropDrag = null;
+  cropFrame.classList.remove("dragging");
+});
+cropFrame.addEventListener("keydown", event => {
+  const step = event.shiftKey ? 20 : 5;
+  const direction = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}[event.key];
+  if (!direction) return;
+  event.preventDefault();
+  panCrop(...direction);
+});
+$("reset-crop").addEventListener("click", () => setCrop(defaultCrop));
+$("cancel-crop").addEventListener("click", () => $("photo-editor").close());
+$("choose-photo").addEventListener("click", () => {
+  $("replace-photo").value = "";
+  $("replace-photo").click();
+});
+$("photo-editor").addEventListener("close", () => {
+  if (photoSelection?.replacement) URL.revokeObjectURL(photoSelection.replacement);
+  photoSelection = null;
+});
+$("apply-crop").addEventListener("click", () => {
+  const selection = photoSelection;
+  if (!selection || selection.doc !== model) return;
+  const {index, image, replacement} = selection;
+  if (replacement) {
+    const old = index === null ? model.heroOverride : model.gallery[index];
+    if (index === null) model.heroOverride = replacement;
+    else model.gallery[index] = replacement;
+    image.src = replacement;
+    selection.replacement = "";
+    if (old?.startsWith("blob:")) URL.revokeObjectURL(old);
+  }
+  const crop = {...draftCrop};
+  model.crops.set(index, crop);
+  applyPhotoCrop(image, crop);
+  $("photo-editor").close();
+});
+
+$("replace-photo").addEventListener("change", async event => {
+  const selection = photoSelection;
+  const file = event.target.files[0];
+  if (!file || !selection || selection.doc !== model) return;
+  const url = URL.createObjectURL(file);
+  const load = Symbol();
+  selection.load = load;
+  let accepted = false;
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (selection !== photoSelection || selection.doc !== model || selection.load !== load || !$("photo-editor").open) return;
+    if (selection.replacement) URL.revokeObjectURL(selection.replacement);
+    selection.replacement = url;
+    accepted = true;
+    setCrop(defaultCrop);
+    setCropPreview(url);
+    $("crop-status").textContent = "";
+  } catch {
+    if (selection === photoSelection && selection.doc === model) {
+      $("crop-status").textContent = "This image could not be opened. Choose a different file.";
+    }
+  } finally {
+    if (!accepted) URL.revokeObjectURL(url);
+  }
+});
+
+function photoSpace(column) {
+  const bounds = column.getBoundingClientRect();
+  const content = column.lastElementChild?.getBoundingClientRect();
+  return Math.floor(bounds.bottom - (content ? content.bottom + photoGap : bounds.top));
+}
+
+function fillPhotos(pages, gallery) {
+  pages[0].querySelector(".hero").prepend(photoControl(null));
+  if (pages.length === 1) return true;
+
+  function placePhotos(column, photos) {
+    const stack = document.createElement("div");
+    stack.className = "column-photos";
+    stack.style.gap = photoGap + "px";
+    for (const {index, height} of photos) {
+      const button = photoControl(index);
+      button.style.height = height + "px";
+      stack.append(button);
+    }
+    column.append(stack);
+  }
+
+  const lastColumns = [...pages.at(-1).querySelectorAll(".column")];
+  const count = Math.min(gallery.length, 3);
+  const selectedColumns = count === 3 ? lastColumns : lastColumns
+    .map((column, index) => ({column, index, space: photoSpace(column)}))
+    .sort((a, b) => b.space - a.space || Math.abs(a.index - 1) - Math.abs(b.index - 1))
+    .slice(0, count).sort((a, b) => a.index - b.index).map(item => item.column);
+  const rowHeight = Math.min(photoHeight, ...selectedColumns.map(photoSpace));
+  const completeRow = rowHeight >= minPhotoHeight;
+  selectedColumns.forEach((column, index) => {
+    const height = completeRow ? rowHeight : Math.min(photoHeight, photoSpace(column));
+    if (height >= minPhotoHeight) placePhotos(column, [{index, height}]);
+  });
+
+  let index = 3;
+  for (const page of pages.slice(1, -1)) {
+    for (const column of page.querySelectorAll(".column")) {
+      let remaining = photoSpace(column);
+      const photos = [];
+      while (remaining >= minPhotoHeight && index < gallery.length) {
+        const height = Math.min(photoHeight, remaining);
+        photos.push({index: index++, height});
+        remaining -= height + photoGap;
+      }
+      if (photos.length) placePhotos(column, photos);
+    }
+  }
+  return completeRow;
+}
+
+function render() {
+  const blocks = documentPieces(model);
+  const minimum = 2;
+  const maximum = mayUseThirdPage(model.row, model.itinerary.length) ? 3 : 2;
+  const sizes = [[9, 3.1], [9, 2.9], [8.5, 3.1], [8, 2.9], [7.5, 2.8], [7, 2.65], [6.5, 2.5]];
+  let layout;
+  for (const [size, height] of sizes) {
+    layout = pack(model, blocks, size, height, 1);
+    if (layout.pages.length < minimum) layout = pack(model, blocks, size, height, minimum);
+    if (!layout.oversized && layout.pages.length === minimum) break;
+    if (maximum === 3 && size === 8) break;
+  }
+  if (maximum === 3 && (layout.oversized || layout.pages.length > minimum)) {
+    for (const [size, height] of sizes) {
+      layout = pack(model, blocks, size, height, 1);
+      if (!layout.oversized && layout.pages.length >= minimum && layout.pages.length <= maximum) break;
+    }
+  }
+  if (layout.oversized || layout.pages.length > maximum) {
+    const message = document.createElement("p");
+    message.className = "empty";
+    message.textContent = "This tour does not fit in " + maximum + " pages. Shorten the content in the editor and update the preview.";
+    $("preview").replaceChildren(message);
+    $("pages").querySelectorAll("a").forEach(link => link.remove());
+    $("count").textContent = "";
+    $("status").textContent = value(model.row, 0) + " · " + message.textContent;
+    $("print").disabled = true;
+    return;
+  }
+  if (model.gallery.length && layout.bottomRowSpace < photoHeight) {
+    const total = layout.pages.length;
+    const size = parseFloat(layout.pages[0].style.fontSize);
+    const heroHeight = parseFloat(layout.pages[0].style.getPropertyValue("--hero-height"));
+    for (let photoSize = size; photoSize >= 6.5 && layout.bottomRowSpace < photoHeight; photoSize -= .5) {
+      for (const height of [photoHeight, minPhotoHeight]) {
+        if (height <= layout.bottomRowSpace) continue;
+        const candidate = pack(model, blocks, size, heroHeight, minimum, {page: total, height, size: photoSize});
+        if (!candidate.oversized && candidate.pages.length === total && candidate.bottomRowSpace >= height) {
+          layout = candidate;
+          break;
+        }
+      }
+    }
+  }
+  const {pages, oversized} = layout;
+  const sheets = pages.map(page => {
+    const sheet = document.createElement("div");
+    sheet.className = "print-sheet";
+    sheet.append(page);
+    return sheet;
+  });
+  $("preview").replaceChildren(...sheets);
+  const completePhotoRow = fillPhotos(pages, model.gallery);
+  $("count").textContent = pages.length + (pages.length === 1 ? " page" : " pages");
+  $("pages").querySelectorAll("a").forEach(link => link.remove());
+  pages.forEach((page, i) => {
+    const link = document.createElement("a");
+    link.href = "#" + page.id;
+    link.textContent = "Page " + (i + 1);
+    $("pages").append(link);
+  });
+  $("print").disabled = oversized;
+  $("status").textContent = [
+    value(model.row, 0),
+    !model.itinerary && "The sheet has no itinerary for this departure.",
+    model.photoError && "Tour photos could not be loaded.",
+    !completePhotoRow && "The text leaves too little room for a full photo row on the last page.",
+    oversized && "A single section is too long to print. Shorten it in the editor and update the preview."
+  ].filter(Boolean).join(" · ");
+}
+
+function resolveTour(query) {
+  const target = key(query);
+  const exact = rows.find(row => key(value(row, 0)) === target);
+  if (exact) return exact;
+  const named = rows.filter(row => key(value(row, 1)) === target);
+  if (named.length === 1) return named[0];
+  if (named.length > 1) throw new Error("This tour has multiple departures. Select a tour code from the list.");
+  throw new Error("Tour not found. Choose a tour code or enter its full name.");
+}
+
+async function loadTour(query) {
+  const request = ++requestNumber;
+  $("status").textContent = "Loading tour details and photos…";
+  try {
+    const row = resolveTour(query);
+    const doc = {
+      row, title: value(row, 1), short: isTrue(value(row, 27)),
+      itinerary: itineraryText(value(row, 22)), included: inclusionText(value(row, 23)),
+      hotels: sheetText(value(row, 24)), notes: noteText(value(row, 36)), departures: siblingsFor(row)
+    };
+    const photos = await tourPhotos(row).catch(() => ({hero: "", gallery: [], photoError: true}));
+    if (request !== requestNumber) return;
+    if (model) {
+      [model.heroOverride, ...model.gallery].filter(url => url?.startsWith("blob:")).forEach(url => URL.revokeObjectURL(url));
+    }
+    model = {...doc, ...photos, crops: new Map()};
+    $("tour").value = value(row, 0);
+    fields.forEach(field => { $(field).value = model[field]; });
+    $("editor").disabled = false;
+    render();
+  } catch (error) {
+    if (request === requestNumber) $("status").textContent = error.message;
+  }
+}
+
+async function loadIndex() {
+  $("status").textContent = "Loading tours…";
+  const data = await getJson(api + "/sheets/A1:AN1000");
+  rows = (data.values || []).slice(1).filter(row => value(row, 0) && value(row, 1));
+  if (!rows.length) throw new Error("The tour sheet contained no departures.");
+  $("tour-options").replaceChildren(...rows.map(row => {
+    const option = document.createElement("option");
+    option.value = value(row, 0);
+    option.label = [value(row, 1), value(row, 5)].filter(Boolean).join(" · ");
+    return option;
+  }));
+  $("status").textContent = "";
+}
+
+let indexRequest;
+async function loadSelection(query) {
+  try {
+    indexRequest ||= loadIndex().catch(error => { indexRequest = null; throw error; });
+    await indexRequest;
+    if (query) await loadTour(query);
+  } catch (error) {
+    $("status").textContent = error.message + " Use Load tour to try again.";
+  }
+}
+
+$("tour-form").addEventListener("submit", event => {
+  event.preventDefault();
+  loadSelection($("tour").value);
+});
+$("update").addEventListener("click", () => {
+  if ($("hero").value.trim() !== model.hero) {
+    if (model.heroOverride) URL.revokeObjectURL(model.heroOverride);
+    model.heroOverride = "";
+    model.crops.delete(null);
+  }
+  fields.forEach(field => { model[field] = $(field).value.trim(); });
+  model.title ||= value(model.row, 1);
+  render();
+});
+$("print-bleed").addEventListener("change", event => {
+  document.body.classList.toggle("with-bleed", event.target.checked);
+});
+document.body.classList.toggle("with-bleed", $("print-bleed").checked);
+$("print").addEventListener("click", async () => {
+  $("print").disabled = true;
+  const photos = [...$("preview").querySelectorAll("img")];
+  let timer;
+  try {
+    await Promise.race([
+      Promise.allSettled(photos.map(image => image.decode())),
+      new Promise(resolve => { timer = setTimeout(resolve, 5000); })
+    ]);
+    window.print();
+  } finally {
+    clearTimeout(timer);
+    $("print").disabled = false;
+  }
+});
+
+const tour = new URLSearchParams(location.search).get("tour");
+if (tour) $("tour").value = tour;
+loadSelection(tour);

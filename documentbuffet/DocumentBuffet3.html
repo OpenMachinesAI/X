@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document Buffet 3 | Mile Zero Tours</title>
+  <link rel="stylesheet" href="catalog.css">
+  <script defer src="catalog.js"></script>
+</head>
+<body>
+  <main class="app">
+    <aside class="sidebar" aria-label="Document controls">
+      <header class="sidebar-header"><strong>Document Buffet 3</strong><span>Catalog Edition</span></header>
+      <form id="tour-form" class="panel">
+        <label for="tour">Tour name or code</label>
+        <input id="tour" list="tour-options" autocomplete="off" required>
+        <datalist id="tour-options"></datalist>
+        <button class="primary" id="load" type="submit">Load tour</button>
+        <p id="status" role="status"></p>
+      </form>
+      <div class="sidebar-body">
+        <nav class="panel" id="pages" aria-label="Pages"><h2>Pages</h2></nav>
+        <section class="panel" aria-label="Pages editor">
+          <h2>Pages Editor</h2>
+          <fieldset id="editor" disabled>
+            <label for="title">Tour title</label>
+            <input id="title">
+            <label for="hero">Banner image URL</label>
+            <input id="hero" type="url">
+            <label for="itinerary">Itinerary</label>
+            <textarea id="itinerary" rows="9"></textarea>
+            <label for="included">What’s included</label>
+            <textarea id="included" rows="5"></textarea>
+            <label for="hotels">Accommodations</label>
+            <textarea id="hotels" rows="5"></textarea>
+            <label for="notes">Notes</label>
+            <textarea id="notes" rows="4"></textarea>
+            <button id="update" type="button">Update preview</button>
+          </fieldset>
+        </section>
+      </div>
+    </aside>
+    <section class="workspace" aria-label="Document preview">
+      <header class="topbar">
+        <div><b>DB</b> Catalog</div>
+        <span id="count"></span>
+        <label class="bleed-toggle" for="print-bleed">
+          <input id="print-bleed" type="checkbox">
+          ⅛″ Bleed
+        </label>
+        <button class="primary" id="print" disabled>Print / PDF</button>
+      </header>
+      <div class="preview-shell"><div id="preview"><p class="empty">Select a tour to build its catalog pages.</p></div></div>
+      <input id="replace-photo" type="file" accept="image/*" hidden>
+    </section>
+  </main>
+  <dialog id="photo-editor" aria-labelledby="photo-editor-title">
+    <h2 id="photo-editor-title">Crop photo</h2>
+    <div id="crop-frame" class="crop-frame" role="group" tabindex="0" aria-label="Crop preview" aria-describedby="crop-hint">
+      <img id="crop-preview" alt="" draggable="false">
+    </div>
+    <p id="crop-hint">Drag the photo or use the arrow keys to reposition it.</p>
+    <div class="crop-controls">
+      <label>Zoom<input id="crop-zoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+    </div>
+    <p id="crop-status" role="status"></p>
+    <div class="crop-actions">
+      <button id="choose-photo" type="button">Replace photo</button>
+      <button id="reset-crop" type="button">Reset crop</button>
+      <button id="cancel-crop" type="button">Cancel</button>
+      <button id="apply-crop" class="primary" type="button">Apply</button>
+    </div>
+  </dialog>
+</body>
+</html>
