@@ -117,6 +117,10 @@
     .dialog-note { margin: 0 0 18px; color: var(--muted); font-size: 12px; }
     .field { display: block; margin: 13px 0 0; color: #41594e; font-size: 12px; font-weight: 700; }
     .field input, .field select { display: block; width: 100%; height: 42px; margin-top: 6px; padding: 0 11px; border: 1px solid #cbdccf; border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; }
+    #cloudsync-role { padding: 10px 12px; border: 1px solid #cbdccf; border-radius: 8px; }
+    #cloudsync-role[hidden] { display: none; }
+    #cloudsync-role label, .cloudsync-option { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; line-height: 1.4; }
+    #cloudsync-role input[type="radio"], #cloudsync-review input[type="checkbox"] { display: inline-block; flex: 0 0 auto; width: 16px; height: 16px; margin: 1px 0 0; padding: 0; border: initial; border-radius: initial; background: initial; accent-color: #287550; }
     .field input:focus, .field select:focus { border-color: #66a77c; outline: 3px solid #30815120; }
     .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 21px; }
     .dialog-actions button { min-height: 38px; padding: 8px 13px; border: 1px solid #cbdccf; border-radius: 8px; background: #fff; color: #365244; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
@@ -508,7 +512,7 @@
       <p>Enter the same six-digit code on both computers. Keep it private: anyone who knows it may be able to access your synced profile.</p>
       <fieldset id="cloudsync-role" class="field">
         <legend>Which computer is this?</legend>
-        <label><input type="radio" name="cloudsync-role" value="master" checked> Master computer — use this computer’s profile and messages as the starting point</label><br>
+        <label><input type="radio" name="cloudsync-role" value="master" checked> Master computer — use this computer’s profile and messages as the starting point</label>
         <label><input type="radio" name="cloudsync-role" value="join"> Second computer — receive the master computer’s starting data</label>
       </fieldset>
       <label for="cloudsync-code">Six-digit code</label>
@@ -526,6 +530,8 @@
       <h2 id="cloudsync-review-title">Updates found</h2>
       <p id="cloudsync-review-description">Do you want to apply changes from the other computer?</p>
       <ul id="cloudsync-changes"></ul>
+      <p><label class="cloudsync-option"><input id="cloudsync-auto-apply" type="checkbox"> Automatically apply future profile changes</label></p>
+      <p class="dialog-note">If both computers have changed the profile, you can review the changes first.</p>
       <div class="dialog-actions">
         <button id="cloudsync-decline" type="button">Not now</button>
         <button id="cloudsync-apply" class="save" type="button">Apply changes</button>
@@ -1954,6 +1960,12 @@
       pinnedGroup.addEventListener('drop',event=>{ if(!pinnedGrid.contains(event.target)){pinnedGrid.classList.remove('drag-over');handleTileDrop(event,pinnedGrid);} });
       // Profile settings use review; message history and deletions merge automatically.
       const cloudDeviceKey='mzc-cloudsync-device-v1';
+      const cloudAutoApplyKey='mzc-cloudsync-auto-apply-v1';
+      const cloudAutoApply=document.getElementById('cloudsync-auto-apply');
+      try { cloudAutoApply.checked=localStorage.getItem(cloudAutoApplyKey)==='1'; } catch {}
+      cloudAutoApply.addEventListener('change',()=>{
+        try { localStorage.setItem(cloudAutoApplyKey,cloudAutoApply.checked?'1':'0'); } catch { cloudAutoApply.checked=!cloudAutoApply.checked; alert('Could not save the CloudSync preference on this computer.'); return; }
+      });
       const cloudUrl='https://api.milezerotours.com/mzc/cloudsync';
       const cloudDialog=document.getElementById('cloudsync-dialog');
       const cloudReview=document.getElementById('cloudsync-review');
@@ -1977,7 +1989,10 @@
       function cloudUi(message) {
         document.getElementById('cloudsync-connect').hidden=!!cloudDevice;
         document.getElementById('cloudsync-code').disabled=!!cloudDevice;
-        document.getElementById('cloudsync-role').hidden=!!cloudDevice;
+        document.querySelectorAll('input[name="cloudsync-role"]').forEach(input=>{
+          input.disabled=!!cloudDevice;
+          if (cloudDevice) input.checked=input.value===cloudDevice.role;
+        });
         document.getElementById('cloudsync-disconnect').hidden=!cloudDevice;
         cloudStatus.textContent=message || (cloudDevice?'Connected. Local changes sync automatically.':'Not connected.');
       }
@@ -2059,8 +2074,10 @@
           const local=cloudData(), remoteData=Object.fromEntries(Object.entries(remote.profile.data).filter(([key])=>!cloudMessageKeys.has(key)).sort(([a],[b])=>a.localeCompare(b)));
           remote.profile.data=remoteData;
           if (remote.version!==cloudDevice.version && !cloudSame(local,remoteData)) {
+            const hasLocalChanges=cloudFingerprint(local)!==cloudDevice.baseline;
+            if (cloudAutoApply.checked && !hasLocalChanges) { cloudApply(remote); return; }
             cloudPending=remote;
-            if (startup) cloudOffer(remote);
+            if (startup || (cloudAutoApply.checked && hasLocalChanges)) cloudOffer(remote);
             else cloudUi('Updates are available. Restart MileZeroCenter or open CloudSync Setup to review them.');
           } else if (cloudFingerprint(local)!==cloudDevice.baseline) {
             const result=await cloudRequest('/profile','PUT',{profile:cloudProfile(local),version:remote.version});
@@ -2121,7 +2138,7 @@
           const role=document.querySelector('input[name="cloudsync-role"]:checked').value;
           const messages={events:Object.fromEntries(loadSeenUpdates().map(item=>[deviceEventId(item),item])),dismissed:[...dismissedNotificationIds],deleted:[...purgedUpdateIds]};
           const result=await cloudRequest('/connect','POST',{code,role,profile:cloudProfile(local),...(role==='master'?{messages}:{})},null);
-          cloudDevice={token:result.token,version:result.created?result.version:0,baseline:cloudFingerprint(local),initialPending:role==='join'}; cloudSave();
+          cloudDevice={token:result.token,version:result.created?result.version:0,baseline:cloudFingerprint(local),initialPending:role==='join',role}; cloudSave();
           document.getElementById('cloudsync-code').value='';
           if (cloudDevice.initialPending) await cloudInitialReview();
           else cloudUi('Master computer connected. Enter the same code on the second computer.');
