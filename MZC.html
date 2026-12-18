@@ -94,7 +94,7 @@
     .tile.dragging { opacity: .35; }
     .tile.drag-over { border-color: var(--accent); box-shadow: 0 0 0 3px #5968d21c; }
     .tile-icon { display: grid; width: 50px; height: 50px; flex: 0 0 50px; place-items: center; border-radius: 15px; background: var(--icon-bg, #edf5ec); color: var(--icon-fg, #267653); font-size: 14px; font-weight: 800; letter-spacing: -.02em; }
-    .tile[data-id="document-buffet"] .tile-icon, .tile[data-id="document-buffet-v3"] .tile-icon { background: transparent; }
+    .tile[data-id="document-buffet"] .tile-icon, .tile[data-id="document-buffet-v3"] .tile-icon, .tile[data-id="bob"] .tile-icon { background: transparent; }
     .tile-icon.google-brand { border-radius: 0; background: transparent; }
     .tile-icon.appsheet-brand { width: 64px; height: 64px; flex-basis: 64px; border-radius: 13px; background: transparent; }
     .tile-icon.appsheet-brand img { width: 64px; height: 64px; }
@@ -414,6 +414,7 @@
           <a class="tile" draggable="true" data-id="meet" data-alias="Google Meet" href="https://meet.google.com/" target="_blank" rel="noopener noreferrer"><span class="tile-icon google-brand"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Google_Meet_icon_(2026).svg" alt=""></span><span class="tile-copy"><span class="tile-title">Meet</span><span class="tile-subtitle">Video meetings</span></span><span class="tile-arrow" aria-hidden="true">↗</span><span class="drag-hint">Drag to reorder</span></a>
           <a class="tile" draggable="true" data-id="contacts" data-alias="Google Contacts" href="https://contacts.google.com/" target="_blank" rel="noopener noreferrer"><span class="tile-icon google-brand"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Google_Contacts_icon_(2022).svg" alt=""></span><span class="tile-copy"><span class="tile-title">Contacts</span><span class="tile-subtitle">People and contact details</span></span><span class="tile-arrow" aria-hidden="true">↗</span><span class="drag-hint">Drag to reorder</span></a>
           <a class="tile" draggable="true" data-id="slack" data-alias="Slack" href="https://milezerotours.slack.com/" target="_blank" rel="noopener noreferrer" aria-label="Slack, opens in a new tab"><span class="tile-icon"><img src="icons/SlackIcon.svg" alt=""></span><span class="tile-copy"><span class="tile-title">Slack</span><span class="tile-subtitle">Team messaging</span></span><span class="tile-arrow" aria-hidden="true">↗</span><span class="drag-hint">Drag to reorder</span></a>
+          <a class="tile" draggable="true" data-id="bob" href="https://bobagent.ai.studio/" target="_blank" rel="noopener noreferrer"><span class="tile-icon bundled-brand"><img src="icons/Bob.png" alt=""></span><span class="tile-copy"><span class="tile-title">Bob</span><span class="tile-subtitle">AI assistant</span></span><span class="tile-arrow" aria-hidden="true">↗</span><span class="drag-hint">Drag to reorder</span></a>
         </div>
       </section>
 
