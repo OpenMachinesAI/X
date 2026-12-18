@@ -653,7 +653,9 @@ function fillPhotos(pages, gallery) {
 
 function render() {
   const blocks = documentPieces(model);
-  const minimum = 2;
+  const days = parseInt(value(model.row, 2), 10);
+  const shortTour = model.short || (days > 0 && days <= 5);
+  const minimum = shortTour ? 1 : 2;
   const maximum = mayUseThirdPage(model.row, model.itinerary.length) ? 3 : 2;
   const sizes = [[9, 3.1], [9, 2.9], [8.5, 3.1], [8, 2.9], [7.5, 2.8], [7, 2.65], [6.5, 2.5]];
   let layout;
@@ -661,9 +663,9 @@ function render() {
     layout = pack(model, blocks, size, height, 1);
     if (layout.pages.length < minimum) layout = pack(model, blocks, size, height, minimum);
     if (!layout.oversized && layout.pages.length === minimum) break;
-    if (maximum === 3 && size === 8) break;
+    if ((maximum === 3 && size === 8) || (shortTour && size === 7)) break;
   }
-  if (maximum === 3 && (layout.oversized || layout.pages.length > minimum)) {
+  if ((maximum === 3 || shortTour) && (layout.oversized || layout.pages.length > minimum)) {
     for (const [size, height] of sizes) {
       layout = pack(model, blocks, size, height, 1);
       if (!layout.oversized && layout.pages.length >= minimum && layout.pages.length <= maximum) break;
@@ -680,7 +682,7 @@ function render() {
     $("print").disabled = true;
     return;
   }
-  if (model.gallery.length && layout.bottomRowSpace < photoHeight) {
+  if (layout.pages.length > 1 && model.gallery.length && layout.bottomRowSpace < photoHeight) {
     const total = layout.pages.length;
     const size = parseFloat(layout.pages[0].style.fontSize);
     const heroHeight = parseFloat(layout.pages[0].style.getPropertyValue("--hero-height"));
