@@ -276,6 +276,7 @@ function documentPieces(doc) {
   const blurb = value(row, 21);
   if (blurb && !/^(false|true)$/i.test(blurb)) blocks.push(piece("Overview", paragraph(sheetText(blurb))));
   blocks.push(...itineraryPieces(doc.itinerary));
+  const itinerary = blocks.slice();
 
   const departures = doc.departures.length ? piece("Departure dates", doc.departures.map(paragraph).join("") +
     (doc.departures.length > 1 ? paragraph("Pricing, itinerary and policies shown are for the selected departure.") : ""), "facts") : "";
@@ -291,7 +292,7 @@ function documentPieces(doc) {
     blocks.push(piece("Early booking", paragraph(money(offer)), "facts"));
   }
   if (doc.notes) blocks.push(piece("Notes", paragraph(doc.notes), "facts"));
-  return {inclusions, hotels, blocks, departures};
+  return {inclusions, hotels, blocks, departures, itinerary, reference: blocks.slice(itinerary.length)};
 }
 
 function frontTourDetails(row) {
@@ -342,6 +343,70 @@ function createPage(doc, index, size, heroHeight) {
 function fits(column) {
   return !column.lastElementChild ||
     column.lastElementChild.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom + 0.5;
+}
+
+function shortEscapePage(doc, {inclusions, hotels, itinerary, reference, departures}, size, heroHeight) {
+  const staging = document.createElement("div");
+  staging.className = "measuring";
+  document.body.append(staging);
+  const page = createPage(doc, 0, size, heroHeight);
+  staging.append(page);
+  const layout = page.querySelector(".columns");
+  layout.className = "columns short-layout";
+  layout.innerHTML = '<div class="short-grid short-itinerary"></div><div class="short-grid short-reference"></div>';
+  const itineraryGrid = layout.querySelector(".short-itinerary");
+  const referenceGrid = layout.querySelector(".short-reference");
+  const makeColumns = (grid, count) => {
+    grid.style.gridTemplateColumns = "repeat(" + count + ", minmax(0, 1fr))";
+    return Array.from({length: count}, () => {
+      const column = document.createElement("div");
+      column.className = "column";
+      grid.append(column);
+      return column;
+    });
+  };
+  const dayColumns = makeColumns(itineraryGrid, Math.max(1, Math.min(3, itinerary.length)));
+  itinerary.forEach(block => appendPiece(dayColumns[0], block));
+  const dayNodes = [...dayColumns[0].children];
+  const heights = dayNodes.map(node => node.getBoundingClientRect().height + parseFloat(getComputedStyle(node).marginBottom));
+  // Each day remains intact. Balance contiguous day groups, never rearrange them.
+  if (dayColumns.length === 3) {
+    let best;
+    const sum = (start, end) => heights.slice(start, end).reduce((total, height) => total + height, 0);
+    for (let first = 1; first < dayNodes.length - 1; first++) {
+      for (let second = first + 1; second < dayNodes.length; second++) {
+        const groups = [sum(0, first), sum(first, second), sum(second, dayNodes.length)];
+        const score = Math.max(...groups);
+        if (!best || score < best.score) best = {first, second, score};
+      }
+    }
+    dayColumns[1].append(...dayNodes.slice(best.first, best.second));
+    dayColumns[2].append(...dayNodes.slice(best.second));
+  } else if (dayColumns.length === 2) {
+    dayColumns[1].append(dayNodes[1]);
+  }
+
+  const [includedColumn, hotelColumn, policiesColumn] = makeColumns(referenceGrid, 3);
+  referenceGrid.style.gridTemplateColumns = "minmax(0, 1.05fr) minmax(0, .8fr) minmax(0, 1.15fr)";
+  inclusions.forEach(entry => appendPiece(includedColumn, entry));
+  hotels.forEach(entry => appendPiece(hotelColumn, entry));
+  const details = frontTourDetails(doc.row);
+  if (details) appendPiece(hotelColumn, details);
+  if (departures) appendPiece(hotelColumn, departures);
+  for (const block of reference) {
+    if (block === departures) continue;
+    if (block.includes("facts tour-policies")) {
+      appendPiece(policiesColumn, block);
+    } else {
+      const shortest = [includedColumn, hotelColumn, policiesColumn].reduce((a, b) =>
+        a.getBoundingClientRect().height <= b.getBoundingClientRect().height ? a : b);
+      appendPiece(shortest, block);
+    }
+  }
+
+  const fitsPage = referenceGrid.getBoundingClientRect().bottom <= layout.getBoundingClientRect().bottom + 0.5;
+  staging.remove();
+  return fitsPage ? {pages: [page], oversized: false, bottomRowSpace: 0} : null;
 }
 
 function pack(doc, {inclusions, hotels, blocks, departures}, size, heroHeight, minimum, photoRow = null) {
@@ -654,7 +719,13 @@ function render() {
   const maximum = mayUseThirdPage(model.row, model.itinerary.length) ? 3 : 2;
   const sizes = [[9, 3.1], [9, 2.9], [8.5, 3.1], [8, 2.9], [7.5, 2.8], [7, 2.65], [6.5, 2.5]];
   let layout;
-  for (const [size, height] of sizes) {
+  if (shortTour) {
+    for (const [size, height] of [[9, 3.1], [9, 2.9], [8.5, 3.1], [8.5, 2.9], ...sizes.slice(3), [6.5, 2.3]]) {
+      layout = shortEscapePage(model, blocks, size, height);
+      if (layout) break;
+    }
+  }
+  if (!layout) for (const [size, height] of sizes) {
     layout = pack(model, blocks, size, height, 1);
     if (layout.pages.length < minimum) layout = pack(model, blocks, size, height, minimum);
     if (!layout.oversized && layout.pages.length === minimum) break;

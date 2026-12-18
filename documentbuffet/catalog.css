@@ -77,6 +77,12 @@ button:disabled{opacity:.5;cursor:default}
 .running{flex:none;padding:.15in .27in;background:#1b2d24;color:#fff;border-bottom:2px solid #98bf57;font-weight:bold;text-transform:uppercase}
 .columns{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.14in;margin:.12in .24in}
 .column{position:relative;min-height:0;overflow-wrap:anywhere}
+.columns.short-layout{display:flex;flex-direction:column;gap:.10in}
+.short-grid{display:grid;gap:.14in;align-items:start;flex:none}
+.short-grid .column{display:flex;flex-direction:column}
+.short-grid .piece{flex:none}
+.short-reference{margin-top:auto;padding-top:.09in;border-top:1px solid #98bf57}
+.page.compact .short-grid{gap:.12in}
 .piece{margin:0 0 .065in}
 .piece h2{font-size:1.12em;line-height:1.13;margin:0 0 .03in;text-transform:uppercase;color:#254432}
 .piece p{margin:0 0 .025in;white-space:pre-line}
