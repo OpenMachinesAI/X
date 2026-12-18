@@ -408,16 +408,11 @@ function pack(doc, {inclusions, hotels, blocks, departures}, size, heroHeight, m
     // it, and can use all three columns after the reference list is finished.
     const referenceColumn = columns[0];
     const hasReference = inclusionCursor < inclusions.length || hotelCursor < hotels.length;
-    const summaryColumns = doc.short ? 2 : 1;
-    for (let i = 0; i < summaryColumns; i++) {
-      const column = columns[i];
-      inclusionCursor = fillColumn(page, column, inclusions, inclusionCursor, inclusions.length, true);
-      if (inclusionCursor === inclusions.length && hotelCursor < hotels.length) {
-        hotelCursor = fillHotels(page, column);
-      }
-      if (inclusionCursor === inclusions.length && hotelCursor === hotels.length) break;
+    inclusionCursor = fillColumn(page, referenceColumn, inclusions, inclusionCursor, inclusions.length, true);
+    if (inclusionCursor === inclusions.length && hotelCursor < hotels.length) {
+      hotelCursor = fillHotels(page, referenceColumn);
     }
-    if (!doc.short && pages.length === 1 && hasReference) {
+    if (pages.length === 1 && hasReference) {
       const details = columns[2].firstElementChild;
       if (details) {
         referenceColumn.append(details);
@@ -430,7 +425,7 @@ function pack(doc, {inclusions, hotels, blocks, departures}, size, heroHeight, m
       }
     }
     const referenceContinues = inclusionCursor < inclusions.length || hotelCursor < hotels.length;
-    const keepSidebar = !doc.short && hasReference && (pages.length === 1 || referenceContinues);
+    const keepSidebar = hasReference && (pages.length === 1 || referenceContinues);
     const bodyColumns = keepSidebar ? columns.slice(1) : columns;
     const limit = Math.min(flow.length, cursor + Math.ceil((flow.length - cursor) / Math.max(1, minimum - pages.length + 1)));
     const firstEmpty = bodyColumns.find(column => !column.lastElementChild);
