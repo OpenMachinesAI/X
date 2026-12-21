@@ -706,10 +706,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .screensaver-layer { position:absolute; inset:0; background-position:center; background-size:cover; opacity:0; transition:opacity 2s ease-in-out; }
     .screensaver-layer::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.23),rgba(0,0,0,.05) 50%,rgba(0,0,0,.35)); }
     .screensaver-counter { position:absolute; left:0; top:0; z-index:2; min-width:200px; max-width:min(440px,calc(100vw - 28px)); padding:18px 26px; border:2px solid rgba(255,255,255,.85); border-radius:18px; background:rgba(255,255,255,.76); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); color:#000; box-shadow:0 10px 30px #0005; text-align:center; will-change:transform; }
-    .screensaver-counter-main { display:flex; align-items:center; justify-content:center; gap:8px; }
-    .screensaver-counter-icon { display:block; width:clamp(96px,13vw,165px); height:clamp(96px,13vw,165px); object-fit:contain; flex:none; }
+    .screensaver-counter-main { display:grid; align-items:center; justify-items:center; min-height:clamp(96px,13vw,165px); }
+    .screensaver-counter-face { grid-area:1 / 1; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .5s ease; }
+    .screensaver-counter-icon { display:block; width:min(340px,calc(100vw - 90px)); height:clamp(96px,13vw,165px); object-fit:contain; flex:none; }
+    .screensaver-clock { color:#000; white-space:nowrap; font-size:clamp(38px,7vw,82px); line-height:1; }
     .screensaver-counter-value { color:#000; font-size:clamp(56px,9vw,115px); line-height:1; }
-    .screensaver-counter-range { margin-top:6px; color:#000; font-size:clamp(13px,1.6vw,18px); }
+    .screensaver-counter-label { color:#000; font-size:clamp(18px,2.4vw,28px); font-weight:700; white-space:nowrap; }
     .screensaver-close { position:absolute; top:18px; right:18px; z-index:4; padding:10px 15px; border:1px solid #fff9; border-radius:8px; background:#111b; color:#fff; font:inherit; font-size:18px; cursor:pointer; }
     .screensaver-confetti { position:absolute; inset:0; z-index:3; pointer-events:none; overflow:hidden; }
     .screensaver-confetti-piece { position:absolute; top:-30px; width:var(--confetti-width); height:var(--confetti-height); background:var(--confetti-color); opacity:.95; animation:screensaver-fall var(--confetti-duration) linear var(--confetti-delay) forwards; }
@@ -966,7 +968,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </dialog>
   <dialog id="screensaver-dialog" aria-label="MileZeroTours screensaver">
     <div id="screensaver-layer-a" class="screensaver-layer" aria-hidden="true"></div><div id="screensaver-layer-b" class="screensaver-layer" aria-hidden="true"></div>
-    <div id="screensaver-counter" class="screensaver-counter" role="status" aria-live="polite"><div class="screensaver-counter-main"><img class="screensaver-counter-icon" src="icons/MZTICON.png" alt=""><div id="screensaver-value" class="screensaver-counter-value" aria-label="Net bookings">—</div></div><div id="screensaver-range" class="screensaver-counter-range">Waiting for booking statistics…</div></div>
+    <div id="screensaver-counter" class="screensaver-counter" role="status" aria-live="polite"><div class="screensaver-counter-main"><div id="screensaver-logo-face" class="screensaver-counter-face" aria-hidden="true"><img class="screensaver-counter-icon" src="assets/MileZeroTours-Screensaver.png" alt=""></div><div id="screensaver-clock-face" class="screensaver-counter-face" style="opacity:0" aria-hidden="true"><span id="screensaver-clock" class="screensaver-clock"></span></div><div id="screensaver-number-face" class="screensaver-counter-face" style="opacity:0"><div id="screensaver-number-label" class="screensaver-counter-label">Bookings this year:</div><div id="screensaver-value" class="screensaver-counter-value" aria-label="Net bookings">—</div></div><div id="screensaver-today-face" class="screensaver-counter-face" style="opacity:0"><div class="screensaver-counter-label">Bookings Today:</div><div id="screensaver-today" class="screensaver-counter-value">—</div></div></div></div>
     <div id="screensaver-confetti" class="screensaver-confetti" aria-hidden="true"></div>
     <button id="screensaver-close" class="screensaver-close" type="button">Exit screensaver</button>
   </dialog>
@@ -2748,11 +2750,74 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const screensaverDialog=document.getElementById('screensaver-dialog');
       const screensaverCounter=document.getElementById('screensaver-counter');
       const screensaverValue=document.getElementById('screensaver-value');
-      const screensaverRange=document.getElementById('screensaver-range');
+      const screensaverNumberLabel=document.getElementById('screensaver-number-label');
+      const screensaverToday=document.getElementById('screensaver-today');
+      const screensaverTodayFace=document.getElementById('screensaver-today-face');
+      const screensaverLogoFace=document.getElementById('screensaver-logo-face');
+      const screensaverClockFace=document.getElementById('screensaver-clock-face');
+      const screensaverClock=document.getElementById('screensaver-clock');
+      const screensaverNumberFace=document.getElementById('screensaver-number-face');
       const screensaverLayers=[document.getElementById('screensaver-layer-a'),document.getElementById('screensaver-layer-b')];
       const screensaverConfettiRoot=document.getElementById('screensaver-confetti');
       let screensaverGeneration=0,screensaverTimer=null,screensaverFrame=null,screensaverLayer=-1,screensaverTour='',screensaverTours=[],screensaverTourIndex=0;
       let screensaverX=40,screensaverY=80,screensaverVX=64,screensaverVY=46,screensaverLastFrame=null;
+      let screensaverWakeLock=null,screensaverWakeRequest=null;
+      let screensaverFaceTimer=null,screensaverCelebrationTimer=null,screensaverCountFrame=null,screensaverFace='logo',screensaverAnimatingCount=false;
+      function screensaverShowFace(face) {
+        screensaverFace=face;
+        if (face==='clock') screensaverClock.textContent=new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+        screensaverLogoFace.style.opacity=face==='logo'?'1':'0';
+        screensaverClockFace.style.opacity=face==='clock'?'1':'0';
+        screensaverNumberFace.style.opacity=face==='number'?'1':'0';
+        screensaverTodayFace.style.opacity=face==='today'?'1':'0';
+      }
+      function screensaverScheduleFace() {
+        clearTimeout(screensaverFaceTimer);
+        if (!screensaverDialog.open || screensaverReducedMotion()) return;
+        screensaverFaceTimer=setTimeout(()=>{ screensaverShowFace(screensaverFace==='logo'?'number':screensaverFace==='number'?'today':screensaverFace==='today'?'clock':'logo'); screensaverScheduleFace(); },4000);
+      }
+      function screensaverNewBooking(previousNet,newNet) {
+        clearTimeout(screensaverFaceTimer); clearTimeout(screensaverCelebrationTimer);
+        if (screensaverCountFrame!==null) cancelAnimationFrame(screensaverCountFrame);
+        screensaverAnimatingCount=true;
+        screensaverValue.textContent=bookingSignedCount(previousNet);
+        screensaverShowFace('number');
+        const generation=screensaverGeneration;
+        screensaverCelebrationTimer=setTimeout(()=>{
+          if (!screensaverDialog.open || generation!==screensaverGeneration) return;
+          bookingPlaySound(); screensaverCelebrate();
+          if (screensaverReducedMotion() || previousNet===null || newNet===null) {
+            screensaverValue.textContent=bookingSignedCount(newNet);
+            screensaverAnimatingCount=false; screensaverScheduleFace(); return;
+          }
+          let started=null;
+          function animate(now) {
+            if (!screensaverDialog.open || generation!==screensaverGeneration) return;
+            if (started===null) started=now;
+            const progress=Math.min(1,(now-started)/1200);
+            screensaverValue.textContent=bookingSignedCount(Math.round(previousNet+(newNet-previousNet)*(1-Math.pow(1-progress,3))));
+            if (progress<1) screensaverCountFrame=requestAnimationFrame(animate);
+            else { screensaverCountFrame=null; screensaverAnimatingCount=false; screensaverScheduleFace(); }
+          }
+          screensaverCountFrame=requestAnimationFrame(animate);
+        },screensaverReducedMotion()?0:500);
+      }
+      async function screensaverKeepAwake() {
+        if (!screensaverDialog.open || document.visibilityState==='hidden' || screensaverWakeLock || screensaverWakeRequest || typeof navigator==='undefined' || !navigator.wakeLock) return;
+        const generation=screensaverGeneration;
+        const request=navigator.wakeLock.request('screen');
+        screensaverWakeRequest=request;
+        try {
+          const lock=await request;
+          if (!screensaverDialog.open || generation!==screensaverGeneration || document.visibilityState==='hidden') { await lock.release(); return; }
+          screensaverWakeLock=lock;
+          lock.addEventListener('release',()=>{ if (screensaverWakeLock===lock) screensaverWakeLock=null; });
+        } catch { /* The browser or device may decline the wake lock. */ }
+        finally { if (screensaverWakeRequest===request) screensaverWakeRequest=null; }
+      }
+      document.addEventListener('visibilitychange',()=>{
+        if (document.visibilityState==='visible' && screensaverDialog.open) void screensaverKeepAwake();
+      });
       function screensaverReducedMotion() { return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches); }
       function screensaverUpdateCounter() {
         if (!screensaverDialog.open) return;
@@ -2760,9 +2825,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const cache=bookingCacheMatches(bookingLastSummary,range)?bookingLastSummary:null;
         const value=cache?bookingNet(cache.bookings,cache.cancellations):null;
         const display=bookingSignedCount(value);
-        const description=value===null?'Waiting for booking statistics…':`${range.start} – ${bookingRangePreference.endMode==='today'?'Today':range.end} · Bookings minus cancellations`;
-        if (screensaverValue.textContent!==display) screensaverValue.textContent=display;
-        if (screensaverRange.textContent!==description) screensaverRange.textContent=description;
+        const label=range.start===`${new Date().getFullYear()}-01-01` && bookingRangePreference.endMode==='today'?'Bookings this year:':'Bookings for selected dates:';
+        if (!screensaverAnimatingCount && screensaverValue.textContent!==display) screensaverValue.textContent=display;
+        if (screensaverNumberLabel.textContent!==label) screensaverNumberLabel.textContent=label;
+      }
+      async function screensaverRefreshToday() {
+        if (!screensaverDialog.open) return;
+        const generation=screensaverGeneration, today=bookingLocalDate(new Date());
+        const cached=bookingReadCache('mzc3-screensaver-today-v1');
+        if (cached?.date===today && bookingValidNumber(cached.count)) screensaverToday.textContent=bookingCount(cached.count);
+        else screensaverToday.textContent='—';
+        try {
+          const data=await bookingGetStats(today,today);
+          if (!screensaverDialog.open || generation!==screensaverGeneration || bookingLocalDate(new Date())!==today) return;
+          const count=data.bookings?.count;
+          if (!bookingValidNumber(count)) throw new Error('Invalid booking count');
+          bookingWriteCache('mzc3-screensaver-today-v1',{date:today,count});
+          screensaverToday.textContent=bookingCount(count);
+        } catch {
+          if (screensaverDialog.open && generation===screensaverGeneration && cached?.date===today && bookingValidNumber(cached.count)) screensaverToday.textContent=bookingCount(cached.count);
+        }
       }
       function screensaverShowImage(tour,instant=false) {
         const next=screensaverLayer===0?1:0,layer=screensaverLayers[next];
@@ -2837,18 +2919,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (screensaverDialog.open || document.querySelector('dialog[open]')) return;
         screensaverDialog.showModal();
         const generation=++screensaverGeneration;
+        void screensaverKeepAwake();
         screensaverLayers.forEach(layer=>{ layer.style.opacity='0'; });
         screensaverLayer=-1; screensaverTour=''; screensaverLastFrame=null;
-        screensaverUpdateCounter();
+        screensaverAnimatingCount=false; screensaverShowFace(screensaverReducedMotion()?'number':'logo'); screensaverUpdateCounter(); screensaverScheduleFace();
         if (!screensaverReducedMotion()) { screensaverCounter.style.transform=''; screensaverFrame=requestAnimationFrame(screensaverMove); }
         else screensaverCounter.style.transform='';
         void screensaverLoadImages(generation);
+        void screensaverRefreshToday();
         void refreshBookingSummary();
       }
       document.getElementById('screensaver-open').addEventListener('click',openScreensaver);
       document.getElementById('screensaver-close').addEventListener('click',()=>screensaverDialog.close());
       screensaverDialog.addEventListener('close',()=>{
-        screensaverGeneration++; clearTimeout(screensaverTimer);
+        screensaverGeneration++; clearTimeout(screensaverTimer); clearTimeout(screensaverFaceTimer); clearTimeout(screensaverCelebrationTimer);
+        if (screensaverCountFrame!==null) cancelAnimationFrame(screensaverCountFrame);
+        screensaverCountFrame=null; screensaverAnimatingCount=false;
+        if (screensaverWakeLock) { const lock=screensaverWakeLock; screensaverWakeLock=null; void lock.release(); }
         if (screensaverFrame!==null) cancelAnimationFrame(screensaverFrame);
         screensaverFrame=null; screensaverLastFrame=null; screensaverConfettiRoot.replaceChildren();
       });
@@ -2940,16 +3027,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
           bookingLastSummary={year:start.slice(0,4),rangeKey:range.key,bookings:count,cancellations:bookingValidNumber(cancellations)?cancellations:null,netGuests,updatedAt:Date.now()};
           bookingWriteCache(bookingSummaryCacheKey,bookingLastSummary);
+          if (isNew && screensaverDialog.open) screensaverNewBooking(bookingNet(previous,previousCancellations),bookingNet(count,normalizedCancellations));
           screensaverUpdateCounter();
           const summaryMessages=[];
           if (isNew) summaryMessages.push(`${bookingCount(count-previous)} new booking${count-previous===1?'':'s'} since the last check.`);
           else if (bookingSoundPending) summaryMessages.push('New booking detected. Click anywhere to play the alert.');
           if (netGuests===null) summaryMessages.push(bookingGuestIssue(data));
           document.getElementById('booking-summary-status').textContent=summaryMessages.join(' ');
-          if (isNew) { bookingPlaySound(); screensaverCelebrate(); }
+          if (isNew && !screensaverDialog.open) bookingPlaySound();
         } catch(error) {
           document.getElementById('booking-summary-status').textContent=error.message+' Showing the last saved counts if available.';
-          if (screensaverDialog.open) screensaverRange.textContent='Offline or unavailable · Showing last saved counts if available';
         }
         finally {
           bookingSummaryBusy=false;
@@ -3004,6 +3091,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       window.setTimeout(()=>void refreshBookingSummary(),1000);
       window.setInterval(()=>{
         void refreshBookingSummary();
+        if (screensaverDialog.open) void screensaverRefreshToday();
         if (bookingDialog.open && !bookingReportBusy) document.getElementById('booking-filter').requestSubmit();
       },10000);
       window.addEventListener('focus',()=>void refreshBookingSummary());
