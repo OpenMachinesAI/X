@@ -2684,17 +2684,31 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function bookingRetrySound() { if (bookingSoundPending) bookingPlaySound(); }
       document.addEventListener('pointerdown',bookingRetrySound);
       document.addEventListener('keydown',bookingRetrySound);
-      function bookingAnimateSummary(from,to) {
-        const element=document.getElementById('booking-summary-bookings'),token=++bookingSummaryAnimation;
-        if (!bookingValidNumber(from)||!bookingValidNumber(to)||to<=from||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-          element.textContent=bookingCount(to); return;
-        }
-        const start=performance.now();
+      function bookingAnimateSummary(from,to,cancellationFrom,cancellationTo) {
+        const bookings=document.getElementById('booking-summary-bookings');
+        const cancellations=document.getElementById('booking-summary-cancellations');
+        const token=++bookingSummaryAnimation;
+        const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const validBooking=bookingValidNumber(to), validCancellation=bookingValidNumber(cancellationTo);
+        const bookingStart=bookingValidNumber(from)?from:0, cancellationStart=bookingValidNumber(cancellationFrom)?cancellationFrom:0;
+        const bookingDuration=validBooking && bookingStart!==to && !reduced?850:0;
+        const cancellationDuration=validCancellation && cancellationStart!==cancellationTo && !reduced?850:0;
+        bookings.textContent=bookingCount(bookingDuration?bookingStart:to);
+        cancellations.textContent=bookingCount(cancellationDuration?cancellationStart:cancellationTo);
+        if (!bookingDuration && !cancellationDuration) return;
+        const started=performance.now();
         function frame(now) {
           if (token!==bookingSummaryAnimation) return;
-          const progress=Math.min((now-start)/850,1);
-          element.textContent=bookingCount(Math.round(from+(to-from)*(1-Math.pow(1-progress,3))));
-          if (progress<1) requestAnimationFrame(frame);
+          const elapsed=Math.max(0,now-started);
+          if (bookingDuration) {
+            const progress=Math.min(elapsed/bookingDuration,1);
+            bookings.textContent=bookingCount(Math.round(bookingStart+(to-bookingStart)*(1-Math.pow(1-progress,3))));
+          }
+          if (cancellationDuration && elapsed>=bookingDuration) {
+            const progress=Math.min((elapsed-bookingDuration)/cancellationDuration,1);
+            cancellations.textContent=bookingCount(Math.round(cancellationStart+(cancellationTo-cancellationStart)*(1-Math.pow(1-progress,3))));
+          }
+          if (elapsed<bookingDuration+cancellationDuration) requestAnimationFrame(frame);
         }
         requestAnimationFrame(frame);
       }
@@ -2706,8 +2720,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function bookingShowSavedSummary() {
         const range=bookingSummaryRange();
         if (!bookingCacheMatches(bookingLastSummary,range) || !bookingValidNumber(bookingLastSummary.bookings)) return;
-        bookingAnimateSummary(0,bookingLastSummary.bookings);
-        document.getElementById('booking-summary-cancellations').textContent=bookingCount(bookingLastSummary.cancellations);
+        bookingAnimateSummary(0,bookingLastSummary.bookings,0,bookingLastSummary.cancellations);
         document.getElementById('booking-summary-status').textContent='Showing saved counts while checking for updates.';
       }
       bookingShowSavedSummary();
@@ -2722,10 +2735,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (range.key!==currentRange.key || end!==currentRange.end) { bookingSummaryQueued=true; return; }
           const count=data.bookings?.count, cancellations=data.cancellations?.cancelledInPeriod;
           if (!bookingValidNumber(count)) throw new Error('Booking statistics returned an invalid count.');
-          const previous=bookingCacheMatches(bookingLastSummary,range)?bookingLastSummary.bookings:null;
+          const sameRange=bookingCacheMatches(bookingLastSummary,range);
+          const previous=sameRange?bookingLastSummary.bookings:null;
+          const previousCancellations=sameRange?bookingLastSummary.cancellations:null;
+          const normalizedCancellations=bookingValidNumber(cancellations)?cancellations:null;
           const isNew=bookingValidNumber(previous) && count>previous;
-          if (count!==previous) bookingAnimateSummary(bookingValidNumber(previous)?previous:0,count);
-          document.getElementById('booking-summary-cancellations').textContent=bookingCount(cancellations);
+          if (count!==previous || normalizedCancellations!==previousCancellations) {
+            bookingAnimateSummary(bookingValidNumber(previous)?previous:0,count,bookingValidNumber(previousCancellations)?previousCancellations:0,normalizedCancellations);
+          }
           bookingLastSummary={year:start.slice(0,4),rangeKey:range.key,bookings:count,cancellations:bookingValidNumber(cancellations)?cancellations:null,updatedAt:Date.now()};
           bookingWriteCache(bookingSummaryCacheKey,bookingLastSummary);
           document.getElementById('booking-summary-status').textContent=isNew?`${bookingCount(count-previous)} new booking${count-previous===1?'':'s'} since the last check.`:(bookingSoundPending?'New booking detected. Click anywhere to play the alert.':(cancellations==null?'Cancellation count is unavailable.':''));
