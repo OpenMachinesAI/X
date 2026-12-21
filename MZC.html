@@ -999,6 +999,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <div class="settings-row"><div><strong>New message alerts</strong><p>Get a Dave Mode alert when a new update arrives while this page is open.</p></div><button id="settings-notify" type="button" aria-pressed="false">Off</button></div>
       <div class="settings-row booking-range-settings"><div><strong>Booking counter dates</strong><p>Choose the date range used for the counter.</p></div><div class="booking-range-controls"><label>Start date<input id="booking-range-start" type="date"></label><label>End date<select id="booking-range-end-mode"><option value="today">Current date</option><option value="custom">Custom date</option></select></label><label id="booking-range-custom-wrap" hidden>Custom end date<input id="booking-range-end" type="date"></label><button id="booking-range-save" type="button">Save dates</button><span id="booking-range-status" role="status" aria-live="polite"></span></div></div>
       <div class="settings-row"><div><strong>Search provider</strong><p>Choose where the search bar sends your queries.</p></div><div class="background-settings-controls"><select id="search-provider" aria-label="Search provider"><option value="google">Google Search</option><option value="bob">Bob Search</option></select></div></div>
+      <div class="settings-row"><div><strong>Time to screensaver</strong><p>Open the screensaver after this page has been inactive.</p></div><div class="background-settings-controls"><select id="screensaver-idle-setting" aria-label="Time to screensaver"><option value="0">Never</option><option value="30000">30 seconds</option><option value="60000">1 minute</option><option value="300000">5 minutes</option><option value="600000">10 minutes</option></select></div></div>
       <div class="settings-row"><div><strong>Background</strong><p id="background-status" role="status">Choose a tour banner or a solid color.</p></div><div class="background-settings-controls"><select id="background-mode" aria-label="Background style"><option value="banner">Random tour banner</option><option value="color">Solid color</option></select><input id="background-color" type="color" value="#dceedd" aria-label="Background color" hidden></div></div>
       <div class="settings-row"><div><strong>Font</strong><p>Choose the text style used throughout MZC.</p></div><div class="background-settings-controls"><select id="font-preference" aria-label="Font"><option value="condensed">DIN Condensed</option><option value="standard">Standard font</option><option value="roboto">Roboto</option></select><label class="font-size-control" for="font-size-preference">Size <input id="font-size-preference" type="number" min="80" max="130" step="5" value="100" inputmode="numeric" aria-label="Font size percentage">%</label></div></div>
       <div class="settings-row"><div><strong>Advanced rendering</strong><p>Use more transparent panels and frosted-glass app tiles on this device.</p></div><button id="settings-rendering" type="button" aria-pressed="false">Off</button></div>
@@ -2777,7 +2778,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function screensaverScheduleFace() {
         clearTimeout(screensaverFaceTimer);
         if (!screensaverDialog.open || screensaverReducedMotion()) return;
-        screensaverFaceTimer=setTimeout(()=>{ screensaverShowFace(screensaverFace==='logo'?'number':screensaverFace==='number'?'today':screensaverFace==='today'?'week':screensaverFace==='week'?'clock':'logo'); screensaverScheduleFace(); },['number','today','week'].includes(screensaverFace)?2000:4000);
+        screensaverFaceTimer=setTimeout(()=>{ screensaverShowFace(screensaverFace==='logo'?'number':screensaverFace==='number'?'week':screensaverFace==='week'?'today':screensaverFace==='today'?'clock':'logo'); screensaverScheduleFace(); },['number','today','week'].includes(screensaverFace)?2000:4000);
       }
       function screensaverNewBooking(previousNet,newNet) {
         clearTimeout(screensaverFaceTimer); clearTimeout(screensaverCelebrationTimer);
@@ -2935,8 +2936,39 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           setTimeout(()=>piece.remove(),5000);
         }
       }
+      const screensaverIdleSetting=document.getElementById('screensaver-idle-setting');
+      const screensaverIdleKey='mzc3-screensaver-idle-v1';
+      const screensaverIdleOptions=['0','30000','60000','300000','600000'];
+      let screensaverIdleTimer=null;
+      try {
+        const saved=localStorage.getItem(screensaverIdleKey);
+        screensaverIdleSetting.value=screensaverIdleOptions.includes(saved)?saved:'0';
+      } catch { screensaverIdleSetting.value='0'; }
+      function resetScreensaverIdleTimer() {
+        clearTimeout(screensaverIdleTimer); screensaverIdleTimer=null;
+        const delay=Number(screensaverIdleSetting.value);
+        if (!delay || screensaverDialog.open || document.visibilityState==='hidden') return;
+        screensaverIdleTimer=setTimeout(()=>{
+          screensaverIdleTimer=null;
+          if (document.visibilityState==='hidden') return;
+          if (document.querySelector('dialog[open]') || !document.getElementById('welcome-screen').hidden) { resetScreensaverIdleTimer(); return; }
+          openScreensaver();
+        },delay);
+      }
+      screensaverIdleSetting.addEventListener('change',()=>{
+        if (!screensaverIdleOptions.includes(screensaverIdleSetting.value)) screensaverIdleSetting.value='0';
+        try { localStorage.setItem(screensaverIdleKey,screensaverIdleSetting.value); } catch { /* Keep the setting for this page session. */ }
+        resetScreensaverIdleTimer();
+      });
+      ['pointerdown','pointermove','keydown','wheel','touchstart'].forEach(type=>document.addEventListener(type,resetScreensaverIdleTimer,{passive:true}));
+      document.addEventListener('visibilitychange',resetScreensaverIdleTimer);
+      window.addEventListener('storage',event=>{
+        if (event.key===screensaverIdleKey) { screensaverIdleSetting.value=screensaverIdleOptions.includes(event.newValue)?event.newValue:'0'; resetScreensaverIdleTimer(); }
+      });
+      resetScreensaverIdleTimer();
       function openScreensaver() {
         if (screensaverDialog.open || document.querySelector('dialog[open]')) return;
+        clearTimeout(screensaverIdleTimer); screensaverIdleTimer=null;
         screensaverDialog.showModal();
         const generation=++screensaverGeneration;
         void screensaverKeepAwake();
@@ -2959,6 +2991,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (screensaverWakeLock) { const lock=screensaverWakeLock; screensaverWakeLock=null; void lock.release(); }
         if (screensaverFrame!==null) cancelAnimationFrame(screensaverFrame);
         screensaverFrame=null; screensaverLastFrame=null; screensaverConfettiRoot.replaceChildren();
+        resetScreensaverIdleTimer();
       });
       const screensaverKeys=new Set();
       window.addEventListener('keydown',event=>{
