@@ -639,6 +639,46 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     #feedback-status { min-height:1.5em; color:#31563b; font-size:calc(14px * var(--mzc-font-scale, 1)); }
     #feedback-status.error { color:#a10000; }
 
+
+    .booking-summary { margin:0 0 16px; }
+    .booking-summary-button { display:flex; align-items:center; flex-wrap:wrap; gap:12px 24px; width:100%; padding:13px 16px; border:2px solid rgba(255,255,255,.78); border-radius:9px; background:rgba(0,0,0,.52); color:#fff; text-align:left; font:inherit; cursor:pointer; }
+    .booking-summary-button:hover,.booking-summary-button:focus-visible { border-color:#00e322; outline:none; }
+    .booking-summary-heading { flex:1 1 140px; }
+    .booking-summary-heading strong { display:block; font-size:calc(21px * var(--mzc-font-scale,1)); line-height:1.05; }
+    .booking-summary-heading small { display:block; margin-top:4px; color:#e0e9df; font-size:calc(12px * var(--mzc-font-scale,1)); }
+    .booking-summary-metric { display:flex; align-items:baseline; gap:8px; }
+    .booking-summary-metric strong { font-size:calc(29px * var(--mzc-font-scale,1)); line-height:1; }
+    .booking-summary-metric span { color:#ecf3eb; font-size:calc(14px * var(--mzc-font-scale,1)); }
+    .booking-summary-arrow { font-size:calc(24px * var(--mzc-font-scale,1)); color:#68e875; }
+    .booking-summary-status { margin:5px 4px 0; color:#fff; font-size:calc(13px * var(--mzc-font-scale,1)); }
+    .booking-summary-status:empty { display:none; }
+    #booking-dialog { width:min(1080px,calc(100% - 28px)); max-height:min(90dvh,950px); background:#f7faf6; }
+    #booking-dialog .dialog-inner { overflow:auto; max-height:inherit; }
+    .booking-heading { display:flex; justify-content:space-between; align-items:start; gap:16px; }
+    .booking-heading p,.booking-report-hint { margin:5px 0 0; color:#617269; font-size:calc(14px * var(--mzc-font-scale,1)); }
+    .booking-close { width:38px; height:38px; border:1px solid #c8d8c8; border-radius:8px; background:#fff; font:inherit; font-size:calc(21px * var(--mzc-font-scale,1)); cursor:pointer; }
+    .booking-filter { display:flex; align-items:end; flex-wrap:wrap; gap:10px; margin:20px 0 8px; }
+    .booking-filter label { display:grid; gap:5px; font-size:calc(14px * var(--mzc-font-scale,1)); }
+    .booking-filter input { min-height:40px; padding:7px 9px; border:1px solid #bccdbd; border-radius:7px; background:#fff; color:#1e3324; font:inherit; }
+    .booking-filter button { min-height:40px; padding:8px 15px; border:0; border-radius:7px; background:#008f13; color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+    .booking-filter button:disabled { opacity:.6; cursor:wait; }
+    .booking-report-status { min-height:1.4em; margin:8px 0; color:#7b402b; font-size:calc(14px * var(--mzc-font-scale,1)); }
+    .booking-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+    .booking-metric,.booking-breakdown { padding:16px; border:1px solid #d2e0d0; border-radius:9px; background:#fff; color:#26372a; }
+    .booking-metric h3,.booking-breakdown h3 { margin:0; font-size:calc(16px * var(--mzc-font-scale,1)); }
+    .booking-metric-value { margin:9px 0 4px; color:#087d1b; font-size:calc(36px * var(--mzc-font-scale,1)); line-height:1; }
+    .booking-metric-delta,.booking-metric-note { color:#65786a; font-size:calc(12px * var(--mzc-font-scale,1)); }
+    .booking-metric-note { margin-top:4px; }
+    .booking-breakdowns { display:grid; grid-template-columns:1.5fr 1fr; gap:10px; margin-top:10px; }
+    .booking-breakdown p { color:#6b7c6e; font-size:calc(13px * var(--mzc-font-scale,1)); }
+    .booking-bar-row { margin-top:12px; }
+    .booking-bar-label { display:flex; justify-content:space-between; gap:10px; font-size:calc(14px * var(--mzc-font-scale,1)); overflow-wrap:anywhere; }
+    .booking-track { height:7px; margin-top:5px; border-radius:5px; background:#e3eee0; overflow:hidden; }
+    .booking-bar { height:100%; border-radius:5px; background:#10a629; transition:width .8s ease; }
+    .booking-report-foot { margin:16px 0 0; color:#65786a; font-size:calc(12px * var(--mzc-font-scale,1)); }
+    @media(max-width:700px) { .booking-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .booking-breakdowns { grid-template-columns:1fr; } }
+    @media(max-width:420px) { .booking-summary-button { gap:12px; } .booking-summary-heading { flex-basis:100%; } }
+
   </style>
 </head>
 <body>
@@ -683,6 +723,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </section>
     <section id="apps-page" class="apps-page" role="tabpanel" aria-labelledby="apps-tab">
       <div class="apps-heading"><h2>My Apps</h2><span></span></div>
+      <div class="booking-summary">
+        <audio id="booking-sound" src="assets/booking-pop.mp3" preload="auto"></audio>
+        <button id="booking-open" class="booking-summary-button" type="button" aria-haspopup="dialog" aria-label="Open booking insights">
+          <span class="booking-summary-heading"><strong>Booking insights</strong><small>Year to date · Select for full report</small></span>
+          <span class="booking-summary-metric"><strong id="booking-summary-bookings">—</strong><span>Bookings</span></span>
+          <span class="booking-summary-metric"><strong id="booking-summary-cancellations">—</strong><span>Cancellations</span></span>
+          <span class="booking-summary-arrow" aria-hidden="true">↗</span>
+        </button>
+        <p id="booking-summary-status" class="booking-summary-status" role="status" aria-live="polite">Connecting to booking statistics…</p>
+      </div>
       <main id="groups">
       <section class="group pinned-group" data-group="Pinned" aria-label="Pinned apps">
         <div class="group-head"><h2>Pinned</h2><span id="pinned-count" class="group-count">0 apps</span><span class="group-rule"></span></div>
@@ -874,6 +924,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <p id="feedback-status" role="status" aria-live="polite"></p>
       <div class="dialog-actions"><button id="feedback-close" type="button">Close</button><button id="feedback-send" class="save" type="submit">Send</button></div>
     </form>
+  </dialog>
+  <dialog id="booking-dialog" aria-labelledby="booking-report-title">
+    <div class="dialog-inner">
+      <div class="booking-heading"><div><h2 id="booking-report-title">Booking insights</h2><p>A closer look at bookings, guests and trends.</p></div><button id="booking-close" class="booking-close" type="button" aria-label="Close booking insights">×</button></div>
+      <form id="booking-filter" class="booking-filter"><label>From<input id="booking-start" type="date" required></label><label>To<input id="booking-end" type="date" required></label><button id="booking-load" type="submit">Update report</button><span class="booking-report-hint">Compared with the same calendar dates last year.</span></form>
+      <p id="booking-report-status" class="booking-report-status" role="status" aria-live="polite"></p>
+      <div class="booking-metrics">
+        <article class="booking-metric"><h3>Total bookings</h3><div id="booking-report-bookings" class="booking-metric-value">—</div><div id="booking-report-bookings-delta" class="booking-metric-delta">—</div><div class="booking-metric-note">Booking rows created</div></article>
+        <article class="booking-metric"><h3>Guests booked</h3><div id="booking-report-people" class="booking-metric-value">—</div><div id="booking-report-people-delta" class="booking-metric-delta">—</div><div class="booking-metric-note">People across booking rows</div></article>
+        <article class="booking-metric"><h3>Cancellations</h3><div id="booking-report-cancellations" class="booking-metric-value">—</div><div id="booking-report-cancellations-delta" class="booking-metric-delta">—</div><div class="booking-metric-note">Cancelled during this period</div></article>
+        <article class="booking-metric"><h3>Air included</h3><div id="booking-report-air" class="booking-metric-value">—</div><div id="booking-report-air-delta" class="booking-metric-delta">—</div><div class="booking-metric-note">Booking rows with air included</div></article>
+      </div>
+      <div class="booking-breakdowns"><section class="booking-breakdown"><h3>Bookings by tour</h3><p>Most booked tours in this period</p><div id="booking-report-tours">—</div></section><section class="booking-breakdown"><h3>Rate types</h3><p>How bookings are distributed</p><div id="booking-report-rates">—</div></section></div>
+      <p id="booking-report-foot" class="booking-report-foot">Dates are inclusive. Each booking row is counted separately.</p>
+    </div>
   </dialog>
   <dialog id="settings-dialog" aria-labelledby="settings-title">
     <div class="dialog-inner">
@@ -2437,6 +2502,209 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         catch { alert('Could not save the font size.'); try { applyFontSize(localStorage.getItem(fontSizeKey)); } catch { applyFontSize(100); } }
       });
       window.addEventListener('storage',event=>{ if (event.key===fontSizeKey) applyFontSize(event.newValue); });
+      // Booking statistics are fetched by the extension; the page never receives its API key.
+      const bookingOrigin=location.origin==='null'?'*':location.origin;
+      const bookingPending=new Map(), bookingInFlight=new Map();
+      const bookingSummaryCacheKey='mzc3-booking-summary-cache-v1';
+      const bookingReportCacheKey='mzc3-booking-report-cache-v1';
+      let bookingSequence=0, bookingSummaryBusy=false, bookingAnimation=0, bookingSummaryAnimation=0;
+      let bookingLastSummary=null, bookingLastReport=null, bookingSoundPending=false;
+      function bookingReadCache(key) {
+        try { const value=JSON.parse(localStorage.getItem(key)||'null'); return value && typeof value==='object'?value:null; }
+        catch { return null; }
+      }
+      function bookingWriteCache(key,value) {
+        try { const text=JSON.stringify(value); if (text.length<=200000) localStorage.setItem(key,text); }
+        catch { /* Keep showing the latest result even if the device is out of storage. */ }
+      }
+      bookingLastSummary=bookingReadCache(bookingSummaryCacheKey);
+      bookingLastReport=bookingReadCache(bookingReportCacheKey);
+      function bookingRequestId() { return `${Date.now().toString(36)}-${++bookingSequence}-${Math.random().toString(36).slice(2)}`; }
+      function bookingBridgeMessage(type,start,end,timeoutMs) {
+        const requestId=bookingRequestId();
+        return new Promise((resolve,reject)=>{
+          const timeout=setTimeout(()=>{ bookingPending.delete(requestId); reject(new Error(type==='BOOKING_STATS_PING'?'Booking statistics require the MZC3 extension.':'Booking statistics timed out.')); },timeoutMs);
+          bookingPending.set(requestId,{resolve,reject,timeout});
+          window.postMessage({source:'mzc-booking-page',type,requestId,start,end},bookingOrigin);
+        });
+      }
+      window.addEventListener('message',event=>{
+        if (event.source!==window || event.origin!==location.origin || event.data?.source!=='mzc-booking-extension') return;
+        const message=event.data, pending=bookingPending.get(message.requestId);
+        if (!pending || !['BOOKING_STATS_READY','BOOKING_STATS_RESULT'].includes(message.type)) return;
+        clearTimeout(pending.timeout); bookingPending.delete(message.requestId);
+        if (message.type==='BOOKING_STATS_READY') pending.resolve(true);
+        else if (message.ok && message.data && typeof message.data==='object') pending.resolve(message.data);
+        else pending.reject(new Error(message.error||'Booking statistics are unavailable.'));
+      });
+      function bookingGetStats(start,end) {
+        const key=start+'|'+end;
+        if (bookingInFlight.has(key)) return bookingInFlight.get(key);
+        const request=(async()=>{
+          try {
+            await bookingBridgeMessage('BOOKING_STATS_PING',null,null,1800);
+            return await bookingBridgeMessage('BOOKING_STATS_REQUEST',start,end,35000);
+          } finally { bookingInFlight.delete(key); }
+        })();
+        bookingInFlight.set(key,request);
+        return request;
+      }
+      function bookingLocalDate(date) { return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-'); }
+      function bookingPreviousYear(value) {
+        const [year,month,day]=value.split('-').map(Number);
+        const max=new Date(Date.UTC(year-1,month,0)).getUTCDate();
+        return `${year-1}-${String(month).padStart(2,'0')}-${String(Math.min(day,max)).padStart(2,'0')}`;
+      }
+      function bookingYearToDate() { const now=new Date(); return [bookingLocalDate(new Date(now.getFullYear(),0,1)),bookingLocalDate(now)]; }
+      const bookingNumber=new Intl.NumberFormat();
+      function bookingValidNumber(value) { return typeof value==='number' && Number.isFinite(value) && value>=0; }
+      function bookingCount(value) { return bookingValidNumber(value)?bookingNumber.format(value):'—'; }
+      function bookingAnimate(id,value,token) {
+        const element=document.getElementById(id);
+        if (!bookingValidNumber(value)) { element.textContent='—'; delete element.dataset.bookingValue; return; }
+        const previous=Number(element.dataset.bookingValue);
+        const from=element.dataset.bookingValue!==undefined && bookingValidNumber(previous)?previous:0;
+        element.dataset.bookingValue=String(value);
+        if (from===value || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { element.textContent=bookingCount(value); return; }
+        const start=performance.now();
+        function frame(now) {
+          if (token!==bookingAnimation) return;
+          const p=Math.min((now-start)/850,1);
+          element.textContent=bookingNumber.format(Math.round(from+(value-from)*(1-Math.pow(1-p,3))));
+          if (p<1) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+      function bookingMetric(name,current,previous,token) {
+        bookingAnimate('booking-report-'+name,current,token);
+        const delta=document.getElementById('booking-report-'+name+'-delta');
+        if (!bookingValidNumber(current)||!bookingValidNumber(previous)) { delta.textContent='Comparison unavailable'; return; }
+        const diff=current-previous;
+        const label=previous===0?(current===0?'No change':'New vs. zero last year'):`${diff>0?'↑':diff<0?'↓':'→'} ${Math.abs(diff/previous*100).toFixed(1)}% vs. last year`;
+        delta.textContent=`${label} (${diff>0?'+':''}${bookingNumber.format(diff)})`;
+      }
+      function bookingBars(id,values) {
+        const target=document.getElementById(id); target.replaceChildren();
+        const entries=values && typeof values==='object' ? Object.entries(values).filter(([,count])=>bookingValidNumber(count)).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,8):[];
+        if (!entries.length) { target.textContent='No bookings in this period.'; return; }
+        const max=entries[0][1]||1;
+        for (const [name,count] of entries) {
+          const row=document.createElement('div'); row.className='booking-bar-row';
+          const label=document.createElement('div'); label.className='booking-bar-label';
+          const title=document.createElement('span'); title.textContent=name;
+          const number=document.createElement('span'); number.textContent=bookingNumber.format(count);
+          const track=document.createElement('div'); track.className='booking-track';
+          const bar=document.createElement('div'); bar.className='booking-bar'; bar.style.width=`${count/max*100}%`;
+          label.append(title,number); track.append(bar); row.append(label,track); target.append(row);
+        }
+      }
+      function bookingSanitizeData(data) {
+        const b=data?.bookings || {}, c=data?.cancellations;
+        return {bookings:{count:b.count,people:b.people,airIncluded:b.airIncluded,byTour:b.byTour||{},byRateType:b.byRateType||{}},
+          cancellations:c?{cancelledInPeriod:c.cancelledInPeriod}:null,
+          dataQuality:data?.dataQuality||{},period:{timeZone:data?.period?.timeZone||''}};
+      }
+      function bookingPlaySound() {
+        const audio=document.getElementById('booking-sound');
+        try {
+          audio.currentTime=0;
+          const play=audio.play();
+          if (play?.catch) play.then(()=>{ bookingSoundPending=false; }).catch(()=>{ bookingSoundPending=true; document.getElementById('booking-summary-status').textContent='New booking detected. Click anywhere to play the alert.'; });
+        } catch { bookingSoundPending=true; document.getElementById('booking-summary-status').textContent='New booking detected. Click anywhere to play the alert.'; }
+      }
+      function bookingRetrySound() { if (bookingSoundPending) bookingPlaySound(); }
+      document.addEventListener('pointerdown',bookingRetrySound);
+      document.addEventListener('keydown',bookingRetrySound);
+      function bookingAnimateSummary(from,to) {
+        const element=document.getElementById('booking-summary-bookings'),token=++bookingSummaryAnimation;
+        if (!bookingValidNumber(from)||!bookingValidNumber(to)||to<=from||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+          element.textContent=bookingCount(to); return;
+        }
+        const start=performance.now();
+        function frame(now) {
+          if (token!==bookingSummaryAnimation) return;
+          const progress=Math.min((now-start)/850,1);
+          element.textContent=bookingCount(Math.round(from+(to-from)*(1-Math.pow(1-progress,3))));
+          if (progress<1) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+      function bookingShowSavedSummary() {
+        if (!bookingLastSummary || bookingLastSummary.year!==bookingYearToDate()[0].slice(0,4) || !bookingValidNumber(bookingLastSummary.bookings)) return;
+        document.getElementById('booking-summary-bookings').textContent=bookingCount(bookingLastSummary.bookings);
+        document.getElementById('booking-summary-cancellations').textContent=bookingCount(bookingLastSummary.cancellations);
+        document.getElementById('booking-summary-status').textContent='Showing saved counts while checking for updates.';
+      }
+      bookingShowSavedSummary();
+      async function refreshBookingSummary() {
+        if (bookingSummaryBusy) return;
+        bookingSummaryBusy=true;
+        try {
+          const [start,end]=bookingYearToDate();
+          const data=await bookingGetStats(start,end);
+          const count=data.bookings?.count, cancellations=data.cancellations?.cancelledInPeriod;
+          if (!bookingValidNumber(count)) throw new Error('Booking statistics returned an invalid count.');
+          const previous=bookingLastSummary?.year===start.slice(0,4)?bookingLastSummary.bookings:null;
+          const isNew=bookingValidNumber(previous) && count>previous;
+          if (count!==previous) bookingAnimateSummary(previous,count);
+          document.getElementById('booking-summary-cancellations').textContent=bookingCount(cancellations);
+          bookingLastSummary={year:start.slice(0,4),bookings:count,cancellations:bookingValidNumber(cancellations)?cancellations:null,updatedAt:Date.now()};
+          bookingWriteCache(bookingSummaryCacheKey,bookingLastSummary);
+          document.getElementById('booking-summary-status').textContent=isNew?`${bookingCount(count-previous)} new booking${count-previous===1?'':'s'} since the last check.`:(bookingSoundPending?'New booking detected. Click anywhere to play the alert.':(cancellations==null?'Cancellation count is unavailable.':''));
+          if (isNew) bookingPlaySound();
+        } catch(error) { document.getElementById('booking-summary-status').textContent=error.message+' Showing the last saved counts if available.'; }
+        finally { bookingSummaryBusy=false; }
+      }
+      function renderBookingReport(data,previous,start,end) {
+        const token=++bookingAnimation;
+        bookingMetric('bookings',data.bookings?.count,previous?.bookings?.count,token);
+        bookingMetric('people',data.bookings?.people,previous?.bookings?.people,token);
+        bookingMetric('cancellations',data.cancellations?.cancelledInPeriod,previous?.cancellations?.cancelledInPeriod,token);
+        bookingMetric('air',data.bookings?.airIncluded,previous?.bookings?.airIncluded,token);
+        bookingBars('booking-report-tours',data.bookings?.byTour); bookingBars('booking-report-rates',data.bookings?.byRateType);
+        const quality=data.dataQuality||{};
+        const issues=['rowsMissingBookingNumber','rowsWithInvalidBookingDate','rowsWithInvalidCancellationDate','rowsWithInvalidPeople'].some(key=>Number(quality[key])>0);
+        const timezone=typeof data.period?.timeZone==='string' && data.period.timeZone?data.period.timeZone:'spreadsheet time zone';
+        document.getElementById('booking-report-foot').textContent=`Report: ${start} to ${end} · Dates are inclusive · ${timezone} · Each booking row is counted separately. Cancellations reflect the current sheet.${issues?' Some rows have missing or invalid data.':''}`;
+      }
+      let bookingReportBusy=false;
+      const bookingDialog=document.getElementById('booking-dialog');
+      const bookingStart=document.getElementById('booking-start'),bookingEnd=document.getElementById('booking-end');
+      const [bookingInitialStart,bookingInitialEnd]=bookingYearToDate();
+      const storedRangeValid=bookingLastReport && /^\d{4}-\d{2}-\d{2}$/.test(bookingLastReport.start||'') && /^\d{4}-\d{2}-\d{2}$/.test(bookingLastReport.end||'') && bookingLastReport.start<=bookingLastReport.end && bookingLastReport.data?.bookings;
+      bookingStart.value=storedRangeValid?bookingLastReport.start:bookingInitialStart;
+      bookingEnd.value=storedRangeValid?bookingLastReport.end:bookingInitialEnd;
+      if (storedRangeValid) { renderBookingReport(bookingLastReport.data,bookingLastReport.previous,bookingLastReport.start,bookingLastReport.end); document.getElementById('booking-report-status').textContent='Showing the last saved report while checking for updates.'; }
+      document.getElementById('booking-open').addEventListener('click',()=>{ bookingDialog.showModal(); document.getElementById('booking-filter').requestSubmit(); });
+      document.getElementById('booking-close').addEventListener('click',()=>bookingDialog.close());
+      document.getElementById('booking-filter').addEventListener('submit',async event=>{
+        event.preventDefault();
+        if (bookingReportBusy) return;
+        const start=bookingStart.value,end=bookingEnd.value,status=document.getElementById('booking-report-status'),button=document.getElementById('booking-load');
+        if (!start || !end || start>end) { status.textContent='The start date must be on or before the end date.'; return; }
+        bookingReportBusy=true; button.disabled=true; button.textContent='Loading…';
+        try {
+          const [currentResult,previousResult]=await Promise.allSettled([bookingGetStats(start,end),bookingGetStats(bookingPreviousYear(start),bookingPreviousYear(end))]);
+          if (currentResult.status!=='fulfilled') throw currentResult.reason;
+          const data=bookingSanitizeData(currentResult.value);
+          if (!bookingValidNumber(data.bookings.count)) throw new Error('Booking statistics returned an invalid count.');
+          const sameRange=bookingLastReport?.start===start && bookingLastReport?.end===end;
+          const previous=previousResult.status==='fulfilled'?bookingSanitizeData(previousResult.value):(sameRange?bookingLastReport.previous:null);
+          const report={start,end,data,previous};
+          const changed=!sameRange || JSON.stringify({data,previous})!==JSON.stringify({data:bookingLastReport.data,previous:bookingLastReport.previous});
+          if (changed) renderBookingReport(data,previous,start,end);
+          bookingLastReport=report; bookingWriteCache(bookingReportCacheKey,report);
+          status.textContent=previousResult.status==='rejected'?'Previous-year comparison is unavailable; a saved comparison is shown if available.':'';
+        } catch(error) { status.textContent=(error.message||'Could not load report')+'; showing the last saved report if available.'; }
+        finally { bookingReportBusy=false; button.disabled=false; button.textContent='Update report'; }
+      });
+      window.setTimeout(()=>void refreshBookingSummary(),1000);
+      window.setInterval(()=>{
+        void refreshBookingSummary();
+        if (bookingDialog.open && !bookingReportBusy) document.getElementById('booking-filter').requestSubmit();
+      },10000);
+      window.addEventListener('focus',()=>void refreshBookingSummary());
+      window.addEventListener('online',()=>{ void refreshBookingSummary(); if (bookingDialog.open && !bookingReportBusy) document.getElementById('booking-filter').requestSubmit(); });
       const settingsDialog=document.getElementById('settings-dialog');
       document.getElementById('profile-settings').addEventListener('click',()=>settingsDialog.showModal());
       document.getElementById('settings-close').addEventListener('click',()=>settingsDialog.close());
