@@ -449,11 +449,11 @@
     header .corner-tools { top:0; }
     header .search-wrap { margin-top:8px; }
     @media(min-width:801px) {
-      .topline { padding-right:154px; min-height:94px; }
+      .topline { padding-right:205px; min-height:94px; }
       header .employee-label { align-self:flex-start; margin-top:8px; }
       header .manage-actions { position:absolute; top:68px; right:12px; margin:0; }
     }
-    @media(min-width:601px) and (max-width:800px) { .topline { padding-right:154px; } }
+    @media(min-width:601px) and (max-width:800px) { .topline { padding-right:205px; } }
     @media(max-width:800px) { header .manage-actions { margin:4px 0 0; justify-content:flex-end; } }
 
     .page-tabs { background:rgba(255,255,255,.88); border-radius:7px; }
@@ -697,6 +697,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .booking-range-controls input,.booking-range-controls select { min-height:36px; max-width:170px; padding:6px; border:1px solid #c6d8c5; border-radius:7px; background:#fff; color:#17211b; font:inherit; }
     #booking-range-status { flex-basis:100%; color:#315e39; font-size:calc(12px * var(--mzc-font-scale,1)); text-align:right; }
 
+
+    #screensaver-dialog { position:fixed; inset:0; width:100vw; max-width:none; height:100vh; height:100dvh; max-height:none; margin:0; padding:0; overflow:hidden; border:0; border-radius:0; background:#17251a; color:white; }
+    #screensaver-dialog::backdrop { background:#000; backdrop-filter:none; }
+    .screensaver-layer { position:absolute; inset:0; background-position:center; background-size:cover; opacity:0; transition:opacity 2s ease-in-out; }
+    .screensaver-layer::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.23),rgba(0,0,0,.05) 50%,rgba(0,0,0,.35)); }
+    .screensaver-counter { position:absolute; left:0; top:0; z-index:2; min-width:200px; max-width:min(440px,calc(100vw - 28px)); padding:18px 26px; border:2px solid #fff; border-radius:18px; background:#fff; color:#000; box-shadow:0 10px 30px #0005; text-align:center; will-change:transform; }
+    .screensaver-counter-main { display:flex; align-items:center; justify-content:center; gap:8px; }
+    .screensaver-counter-icon { display:block; width:clamp(66px,9vw,115px); height:clamp(66px,9vw,115px); object-fit:contain; flex:none; }
+    .screensaver-counter-value { color:#000; font-size:clamp(56px,9vw,115px); line-height:1; }
+    .screensaver-counter-range { margin-top:6px; color:#000; font-size:clamp(13px,1.6vw,18px); }
+    .screensaver-close { position:absolute; top:18px; right:18px; z-index:4; padding:10px 15px; border:1px solid #fff9; border-radius:8px; background:#111b; color:#fff; font:inherit; font-size:18px; cursor:pointer; }
+    .screensaver-caption { position:absolute; left:18px; bottom:14px; z-index:3; max-width:calc(100% - 36px); padding:7px 11px; border-radius:7px; background:#000a; color:#fff; font-size:14px; }
+    .screensaver-confetti { position:absolute; inset:0; z-index:3; pointer-events:none; overflow:hidden; }
+    .screensaver-confetti-piece { position:absolute; top:-30px; width:var(--confetti-width); height:var(--confetti-height); background:var(--confetti-color); opacity:.95; animation:screensaver-fall var(--confetti-duration) linear var(--confetti-delay) forwards; }
+    @keyframes screensaver-fall { from { transform:translate3d(0,-30px,0) rotate(0); } to { transform:translate3d(var(--confetti-drift),110vh,0) rotate(850deg); } }
+    @media(prefers-reduced-motion:reduce) { .screensaver-counter { left:50%; top:50%; transform:translate(-50%,-50%); } .screensaver-confetti-piece { animation:none; display:none; } }
+    @media(max-width:600px) { .corner-tools { gap:4px; } .corner-tools .dave-mode-button,.corner-tools .view-toggle { width:32px; height:32px; } }
+
   </style>
 </head>
 <body>
@@ -709,6 +727,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </div>
         <div id="employee-label" class="employee-label" aria-live="polite"></div>
         <div class="corner-tools" aria-label="Quick settings">
+          <button id="screensaver-open" class="dave-mode-button" type="button" aria-label="Open screensaver" title="Open screensaver">▣</button>
           <button id="skip-banner" class="dave-mode-button" type="button" aria-label="Skip to another banner image" title="Skip to another banner image">⟳</button>
           <button id="view-toggle" class="view-toggle" type="button" aria-label="Switch to all apps view" title="Switch to all apps view" aria-pressed="false"><span id="view-icon" aria-hidden="true">▤</span></button>
           <button id="dave-mode-open" class="dave-mode-button" type="button" aria-label="Open Dave Mode reminders" title="Dave Mode reminders"><span aria-hidden="true">⏱</span><span id="dave-timer-count" class="timer-count" hidden></span></button>
@@ -942,6 +961,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <p id="feedback-status" role="status" aria-live="polite"></p>
       <div class="dialog-actions"><button id="feedback-close" type="button">Close</button><button id="feedback-send" class="save" type="submit">Send</button></div>
     </form>
+  </dialog>
+  <dialog id="screensaver-dialog" aria-label="MileZeroTours screensaver">
+    <div id="screensaver-layer-a" class="screensaver-layer" aria-hidden="true"></div><div id="screensaver-layer-b" class="screensaver-layer" aria-hidden="true"></div>
+    <div id="screensaver-counter" class="screensaver-counter" role="status" aria-live="polite"><div class="screensaver-counter-main"><img class="screensaver-counter-icon" src="icons/MZTICON.png" alt=""><div id="screensaver-value" class="screensaver-counter-value" aria-label="Net bookings">—</div></div><div id="screensaver-range" class="screensaver-counter-range">Waiting for booking statistics…</div></div>
+    <div id="screensaver-confetti" class="screensaver-confetti" aria-hidden="true"></div>
+    <button id="screensaver-close" class="screensaver-close" type="button">Exit screensaver</button>
+    <div class="screensaver-caption">Press Esc to exit · D + B tests the celebration</div>
   </dialog>
   <dialog id="booking-dialog" aria-labelledby="booking-report-title">
     <div class="dialog-inner">
@@ -2718,6 +2744,125 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           cancellations:c?{cancelledInPeriod:c.cancelledInPeriod,cancelledPeopleInPeriod:c.cancelledPeopleInPeriod}:null,
           dataQuality:data?.dataQuality||{},period:{timeZone:data?.period?.timeZone||''}};
       }
+      const screensaverDialog=document.getElementById('screensaver-dialog');
+      const screensaverCounter=document.getElementById('screensaver-counter');
+      const screensaverValue=document.getElementById('screensaver-value');
+      const screensaverRange=document.getElementById('screensaver-range');
+      const screensaverLayers=[document.getElementById('screensaver-layer-a'),document.getElementById('screensaver-layer-b')];
+      const screensaverConfettiRoot=document.getElementById('screensaver-confetti');
+      let screensaverGeneration=0,screensaverTimer=null,screensaverFrame=null,screensaverLayer=-1,screensaverTour='',screensaverTours=[],screensaverTourIndex=0;
+      let screensaverX=40,screensaverY=80,screensaverVX=64,screensaverVY=46,screensaverLastFrame=null;
+      function screensaverReducedMotion() { return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches); }
+      function screensaverUpdateCounter() {
+        if (!screensaverDialog.open) return;
+        const range=bookingSummaryRange();
+        const cache=bookingCacheMatches(bookingLastSummary,range)?bookingLastSummary:null;
+        const value=cache?bookingNet(cache.bookings,cache.cancellations):null;
+        const display=bookingSignedCount(value);
+        const description=value===null?'Waiting for booking statistics…':`${range.start} – ${bookingRangePreference.endMode==='today'?'Today':range.end} · Bookings minus cancellations`;
+        if (screensaverValue.textContent!==display) screensaverValue.textContent=display;
+        if (screensaverRange.textContent!==description) screensaverRange.textContent=description;
+      }
+      function screensaverShowImage(tour,instant=false) {
+        const next=screensaverLayer===0?1:0,layer=screensaverLayers[next];
+        layer.style.backgroundImage=`url("${bannerUrl(tour)}")`;
+        if (instant) layer.style.transition='none';
+        layer.style.opacity='1';
+        if (screensaverLayer>=0) screensaverLayers[screensaverLayer].style.opacity='0';
+        screensaverLayer=next; screensaverTour=tour;
+        if (instant) requestAnimationFrame(()=>requestAnimationFrame(()=>{ layer.style.transition=''; }));
+      }
+      async function screensaverNextImage(generation) {
+        if (!screensaverDialog.open || generation!==screensaverGeneration) return;
+        const candidates=screensaverTours.length;
+        for (let attempt=0;attempt<candidates;attempt++) {
+          const tour=screensaverTours[screensaverTourIndex++ % candidates];
+          if (candidates>1 && tour===screensaverTour) continue;
+          const loaded=await preloadBanner(tour);
+          if (!screensaverDialog.open || generation!==screensaverGeneration) return;
+          if (loaded) { screensaverShowImage(tour,screensaverLayer<0); break; }
+        }
+        if (screensaverDialog.open && generation===screensaverGeneration) screensaverTimer=setTimeout(()=>void screensaverNextImage(generation),15000);
+      }
+      async function screensaverLoadImages(generation) {
+        const initial=currentBanner || savedBanner()?.tour;
+        if (initial && await preloadBanner(initial)) {
+          if (!screensaverDialog.open || generation!==screensaverGeneration) return;
+          screensaverShowImage(initial,true);
+        }
+        try {
+          const response=await fetch('https://api.milezerotours.com/',{cache:'no-store'});
+          if (!response.ok) throw new Error('Image list unavailable');
+          const result=await response.json();
+          if (!screensaverDialog.open || generation!==screensaverGeneration) return;
+          screensaverTours=Array.isArray(result.tours)?result.tours.filter(item=>item?.banner===true && typeof item.tour==='string').map(item=>item.tour):[];
+          for (let i=screensaverTours.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [screensaverTours[i],screensaverTours[j]]=[screensaverTours[j],screensaverTours[i]]; }
+          screensaverTourIndex=0;
+          if (screensaverTours.length) {
+            if (screensaverLayer<0) void screensaverNextImage(generation);
+            else screensaverTimer=setTimeout(()=>void screensaverNextImage(generation),15000);
+          }
+        } catch { /* Keep the current banner or the solid background if the image API is unavailable. */ }
+      }
+      function screensaverMove(now) {
+        if (!screensaverDialog.open || screensaverReducedMotion()) return;
+        const elapsed=screensaverLastFrame===null?0:Math.min((now-screensaverLastFrame)/1000,.1);
+        screensaverLastFrame=now;
+        const maxX=Math.max(0,screensaverDialog.clientWidth-screensaverCounter.offsetWidth);
+        const maxY=Math.max(0,screensaverDialog.clientHeight-screensaverCounter.offsetHeight);
+        screensaverX+=screensaverVX*elapsed; screensaverY+=screensaverVY*elapsed;
+        if (screensaverX<=0 || screensaverX>=maxX) { screensaverX=Math.max(0,Math.min(maxX,screensaverX)); screensaverVX=maxX===0?Math.abs(screensaverVX):(screensaverX===0?Math.abs(screensaverVX):-Math.abs(screensaverVX)); }
+        if (screensaverY<=0 || screensaverY>=maxY) { screensaverY=Math.max(0,Math.min(maxY,screensaverY)); screensaverVY=maxY===0?Math.abs(screensaverVY):(screensaverY===0?Math.abs(screensaverVY):-Math.abs(screensaverVY)); }
+        screensaverCounter.style.transform=`translate3d(${screensaverX}px,${screensaverY}px,0)`;
+        screensaverFrame=requestAnimationFrame(screensaverMove);
+      }
+      function screensaverCelebrate() {
+        if (!screensaverDialog.open || screensaverReducedMotion()) return;
+        const colors=['#00db29','#b1f539','#ffffff','#ffd34d','#ff6b62'];
+        for (let i=0;i<65;i++) {
+          const piece=document.createElement('span'); piece.className='screensaver-confetti-piece';
+          piece.style.left=(Math.random()*100)+'%';
+          piece.style.setProperty('--confetti-width',(7+Math.random()*8)+'px');
+          piece.style.setProperty('--confetti-height',(10+Math.random()*12)+'px');
+          piece.style.setProperty('--confetti-color',colors[Math.floor(Math.random()*colors.length)]);
+          piece.style.setProperty('--confetti-duration',(2.7+Math.random()*1.7)+'s');
+          piece.style.setProperty('--confetti-delay',(Math.random()*.5)+'s');
+          piece.style.setProperty('--confetti-drift',Math.round((Math.random()-.5)*180)+'px');
+          screensaverConfettiRoot.append(piece);
+          setTimeout(()=>piece.remove(),5000);
+        }
+      }
+      function openScreensaver() {
+        if (screensaverDialog.open || document.querySelector('dialog[open]')) return;
+        screensaverDialog.showModal();
+        const generation=++screensaverGeneration;
+        screensaverLayers.forEach(layer=>{ layer.style.opacity='0'; });
+        screensaverLayer=-1; screensaverTour=''; screensaverLastFrame=null;
+        screensaverUpdateCounter();
+        if (!screensaverReducedMotion()) { screensaverCounter.style.transform=''; screensaverFrame=requestAnimationFrame(screensaverMove); }
+        else screensaverCounter.style.transform='';
+        void screensaverLoadImages(generation);
+        void refreshBookingSummary();
+      }
+      document.getElementById('screensaver-open').addEventListener('click',openScreensaver);
+      document.getElementById('screensaver-close').addEventListener('click',()=>screensaverDialog.close());
+      screensaverDialog.addEventListener('close',()=>{
+        screensaverGeneration++; clearTimeout(screensaverTimer);
+        if (screensaverFrame!==null) cancelAnimationFrame(screensaverFrame);
+        screensaverFrame=null; screensaverLastFrame=null; screensaverConfettiRoot.replaceChildren();
+      });
+      const screensaverKeys=new Set();
+      window.addEventListener('keydown',event=>{
+        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+        const target=event.target;
+        if (target?.isContentEditable || target?.closest?.('input,textarea,select,[contenteditable="true"],[role="textbox"]')) return;
+        const key=event.key.toLowerCase();
+        if (key!=='d' && key!=='b') return;
+        screensaverKeys.add(key);
+        if (screensaverKeys.has('d') && screensaverKeys.has('b')) { screensaverKeys.clear(); event.preventDefault(); if (!screensaverDialog.open) openScreensaver(); if (screensaverDialog.open) { bookingPlaySound(); screensaverCelebrate(); } }
+      });
+      window.addEventListener('keyup',event=>screensaverKeys.delete(event.key.toLowerCase()));
+      window.addEventListener('blur',()=>screensaverKeys.clear());
       function bookingPlaySound() {
         const audio=document.getElementById('booking-sound');
         try {
@@ -2794,13 +2939,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
           bookingLastSummary={year:start.slice(0,4),rangeKey:range.key,bookings:count,cancellations:bookingValidNumber(cancellations)?cancellations:null,netGuests,updatedAt:Date.now()};
           bookingWriteCache(bookingSummaryCacheKey,bookingLastSummary);
+          screensaverUpdateCounter();
           const summaryMessages=[];
           if (isNew) summaryMessages.push(`${bookingCount(count-previous)} new booking${count-previous===1?'':'s'} since the last check.`);
           else if (bookingSoundPending) summaryMessages.push('New booking detected. Click anywhere to play the alert.');
           if (netGuests===null) summaryMessages.push(bookingGuestIssue(data));
           document.getElementById('booking-summary-status').textContent=summaryMessages.join(' ');
-          if (isNew) bookingPlaySound();
-        } catch(error) { document.getElementById('booking-summary-status').textContent=error.message+' Showing the last saved counts if available.'; }
+          if (isNew) { bookingPlaySound(); screensaverCelebrate(); }
+        } catch(error) {
+          document.getElementById('booking-summary-status').textContent=error.message+' Showing the last saved counts if available.';
+          if (screensaverDialog.open) screensaverRange.textContent='Offline or unavailable · Showing last saved counts if available';
+        }
         finally {
           bookingSummaryBusy=false;
           if (bookingSummaryQueued) { bookingSummaryQueued=false; void refreshBookingSummary(); }
