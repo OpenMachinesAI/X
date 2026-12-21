@@ -968,7 +968,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </dialog>
   <dialog id="screensaver-dialog" aria-label="MileZeroTours screensaver">
     <div id="screensaver-layer-a" class="screensaver-layer" aria-hidden="true"></div><div id="screensaver-layer-b" class="screensaver-layer" aria-hidden="true"></div>
-    <div id="screensaver-counter" class="screensaver-counter" role="status" aria-live="polite"><div class="screensaver-counter-main"><div id="screensaver-logo-face" class="screensaver-counter-face" aria-hidden="true"><img class="screensaver-counter-icon" src="assets/MileZeroTours-Screensaver.png" alt=""></div><div id="screensaver-clock-face" class="screensaver-counter-face" style="opacity:0" aria-hidden="true"><span id="screensaver-clock" class="screensaver-clock"></span></div><div id="screensaver-number-face" class="screensaver-counter-face" style="opacity:0"><div id="screensaver-number-label" class="screensaver-counter-label">Bookings this year:</div><div id="screensaver-value" class="screensaver-counter-value" aria-label="Net bookings">—</div></div><div id="screensaver-today-face" class="screensaver-counter-face" style="opacity:0"><div class="screensaver-counter-label">Bookings Today:</div><div id="screensaver-today" class="screensaver-counter-value">—</div></div></div></div>
+    <div id="screensaver-counter" class="screensaver-counter" role="status" aria-live="polite"><div class="screensaver-counter-main"><div id="screensaver-logo-face" class="screensaver-counter-face" aria-hidden="true"><img class="screensaver-counter-icon" src="assets/MileZeroTours-Screensaver.png" alt=""></div><div id="screensaver-clock-face" class="screensaver-counter-face" style="opacity:0" aria-hidden="true"><span id="screensaver-clock" class="screensaver-clock"></span></div><div id="screensaver-number-face" class="screensaver-counter-face" style="opacity:0"><div id="screensaver-number-label" class="screensaver-counter-label">Bookings this year:</div><div id="screensaver-value" class="screensaver-counter-value" aria-label="Net bookings">—</div></div><div id="screensaver-today-face" class="screensaver-counter-face" style="opacity:0"><div class="screensaver-counter-label">Bookings Today:</div><div id="screensaver-today" class="screensaver-counter-value">—</div></div><div id="screensaver-week-face" class="screensaver-counter-face" style="opacity:0"><div class="screensaver-counter-label">Bookings This Week:</div><div id="screensaver-week" class="screensaver-counter-value">—</div></div></div></div>
     <div id="screensaver-confetti" class="screensaver-confetti" aria-hidden="true"></div>
     <button id="screensaver-close" class="screensaver-close" type="button">Exit screensaver</button>
   </dialog>
@@ -2753,6 +2753,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const screensaverNumberLabel=document.getElementById('screensaver-number-label');
       const screensaverToday=document.getElementById('screensaver-today');
       const screensaverTodayFace=document.getElementById('screensaver-today-face');
+      const screensaverWeek=document.getElementById('screensaver-week');
+      const screensaverWeekFace=document.getElementById('screensaver-week-face');
       const screensaverLogoFace=document.getElementById('screensaver-logo-face');
       const screensaverClockFace=document.getElementById('screensaver-clock-face');
       const screensaverClock=document.getElementById('screensaver-clock');
@@ -2770,11 +2772,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         screensaverClockFace.style.opacity=face==='clock'?'1':'0';
         screensaverNumberFace.style.opacity=face==='number'?'1':'0';
         screensaverTodayFace.style.opacity=face==='today'?'1':'0';
+        screensaverWeekFace.style.opacity=face==='week'?'1':'0';
       }
       function screensaverScheduleFace() {
         clearTimeout(screensaverFaceTimer);
         if (!screensaverDialog.open || screensaverReducedMotion()) return;
-        screensaverFaceTimer=setTimeout(()=>{ screensaverShowFace(screensaverFace==='logo'?'number':screensaverFace==='number'?'today':screensaverFace==='today'?'clock':'logo'); screensaverScheduleFace(); },4000);
+        screensaverFaceTimer=setTimeout(()=>{ screensaverShowFace(screensaverFace==='logo'?'number':screensaverFace==='number'?'today':screensaverFace==='today'?'week':screensaverFace==='week'?'clock':'logo'); screensaverScheduleFace(); },['number','today','week'].includes(screensaverFace)?2000:4000);
       }
       function screensaverNewBooking(previousNet,newNet) {
         clearTimeout(screensaverFaceTimer); clearTimeout(screensaverCelebrationTimer);
@@ -2845,6 +2848,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         } catch {
           if (screensaverDialog.open && generation===screensaverGeneration && cached?.date===today && bookingValidNumber(cached.count)) screensaverToday.textContent=bookingCount(cached.count);
         }
+      }
+      async function screensaverRefreshWeek() {
+        if (!screensaverDialog.open) return;
+        const generation=screensaverGeneration, now=new Date(), today=bookingLocalDate(now);
+        const monday=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+        monday.setDate(monday.getDate()-(monday.getDay()+6)%7);
+        const start=bookingLocalDate(monday), cacheKey='mzc3-screensaver-week-v1';
+        const cached=bookingReadCache(cacheKey);
+        screensaverWeek.textContent=cached?.start===start && cached.end<=today && bookingValidNumber(cached.count)?bookingCount(cached.count):'—';
+        try {
+          const data=await bookingGetStats(start,today);
+          if (!screensaverDialog.open || generation!==screensaverGeneration || bookingLocalDate(new Date())!==today) return;
+          const count=data.bookings?.count;
+          if (!bookingValidNumber(count)) throw new Error('Invalid booking count');
+          bookingWriteCache(cacheKey,{start,end:today,count});
+          screensaverWeek.textContent=bookingCount(count);
+        } catch { /* Keep the saved count for this week when offline. */ }
       }
       function screensaverShowImage(tour,instant=false) {
         const next=screensaverLayer===0?1:0,layer=screensaverLayers[next];
@@ -2927,6 +2947,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         else screensaverCounter.style.transform='';
         void screensaverLoadImages(generation);
         void screensaverRefreshToday();
+        void screensaverRefreshWeek();
         void refreshBookingSummary();
       }
       document.getElementById('screensaver-open').addEventListener('click',openScreensaver);
@@ -3091,7 +3112,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       window.setTimeout(()=>void refreshBookingSummary(),1000);
       window.setInterval(()=>{
         void refreshBookingSummary();
-        if (screensaverDialog.open) void screensaverRefreshToday();
+        if (screensaverDialog.open) { void screensaverRefreshToday(); void screensaverRefreshWeek(); }
         if (bookingDialog.open && !bookingReportBusy) document.getElementById('booking-filter').requestSubmit();
       },10000);
       window.addEventListener('focus',()=>void refreshBookingSummary());
