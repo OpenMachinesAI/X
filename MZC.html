@@ -700,15 +700,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     #screensaver-dialog { position:fixed; inset:0; width:100vw; max-width:none; height:100vh; height:100dvh; max-height:none; margin:0; padding:0; overflow:hidden; border:0; border-radius:0; background:#17251a; color:white; }
     #screensaver-dialog::backdrop { background:#000; backdrop-filter:none; }
+    html:has(#screensaver-dialog[open]) { overflow:hidden; }
+    #screensaver-dialog { scrollbar-width:none; }
+    #screensaver-dialog::-webkit-scrollbar { display:none; }
     .screensaver-layer { position:absolute; inset:0; background-position:center; background-size:cover; opacity:0; transition:opacity 2s ease-in-out; }
     .screensaver-layer::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.23),rgba(0,0,0,.05) 50%,rgba(0,0,0,.35)); }
-    .screensaver-counter { position:absolute; left:0; top:0; z-index:2; min-width:200px; max-width:min(440px,calc(100vw - 28px)); padding:18px 26px; border:2px solid #fff; border-radius:18px; background:#fff; color:#000; box-shadow:0 10px 30px #0005; text-align:center; will-change:transform; }
+    .screensaver-counter { position:absolute; left:0; top:0; z-index:2; min-width:200px; max-width:min(440px,calc(100vw - 28px)); padding:18px 26px; border:2px solid rgba(255,255,255,.85); border-radius:18px; background:rgba(255,255,255,.76); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); color:#000; box-shadow:0 10px 30px #0005; text-align:center; will-change:transform; }
     .screensaver-counter-main { display:flex; align-items:center; justify-content:center; gap:8px; }
-    .screensaver-counter-icon { display:block; width:clamp(66px,9vw,115px); height:clamp(66px,9vw,115px); object-fit:contain; flex:none; }
+    .screensaver-counter-icon { display:block; width:clamp(96px,13vw,165px); height:clamp(96px,13vw,165px); object-fit:contain; flex:none; }
     .screensaver-counter-value { color:#000; font-size:clamp(56px,9vw,115px); line-height:1; }
     .screensaver-counter-range { margin-top:6px; color:#000; font-size:clamp(13px,1.6vw,18px); }
     .screensaver-close { position:absolute; top:18px; right:18px; z-index:4; padding:10px 15px; border:1px solid #fff9; border-radius:8px; background:#111b; color:#fff; font:inherit; font-size:18px; cursor:pointer; }
-    .screensaver-caption { position:absolute; left:18px; bottom:14px; z-index:3; max-width:calc(100% - 36px); padding:7px 11px; border-radius:7px; background:#000a; color:#fff; font-size:14px; }
     .screensaver-confetti { position:absolute; inset:0; z-index:3; pointer-events:none; overflow:hidden; }
     .screensaver-confetti-piece { position:absolute; top:-30px; width:var(--confetti-width); height:var(--confetti-height); background:var(--confetti-color); opacity:.95; animation:screensaver-fall var(--confetti-duration) linear var(--confetti-delay) forwards; }
     @keyframes screensaver-fall { from { transform:translate3d(0,-30px,0) rotate(0); } to { transform:translate3d(var(--confetti-drift),110vh,0) rotate(850deg); } }
@@ -967,7 +969,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div id="screensaver-counter" class="screensaver-counter" role="status" aria-live="polite"><div class="screensaver-counter-main"><img class="screensaver-counter-icon" src="icons/MZTICON.png" alt=""><div id="screensaver-value" class="screensaver-counter-value" aria-label="Net bookings">—</div></div><div id="screensaver-range" class="screensaver-counter-range">Waiting for booking statistics…</div></div>
     <div id="screensaver-confetti" class="screensaver-confetti" aria-hidden="true"></div>
     <button id="screensaver-close" class="screensaver-close" type="button">Exit screensaver</button>
-    <div class="screensaver-caption">Press Esc to exit · D + B tests the celebration</div>
   </dialog>
   <dialog id="booking-dialog" aria-labelledby="booking-report-title">
     <div class="dialog-inner">
