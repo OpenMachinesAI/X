@@ -663,7 +663,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .booking-filter button { min-height:40px; padding:8px 15px; border:0; border-radius:7px; background:#008f13; color:#fff; font:inherit; font-weight:700; cursor:pointer; }
     .booking-filter button:disabled { opacity:.6; cursor:wait; }
     .booking-report-status { min-height:1.4em; margin:8px 0; color:#7b402b; font-size:calc(14px * var(--mzc-font-scale,1)); }
-    .booking-net { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin:0 0 10px; padding:18px 20px; border-radius:9px; background:#263a2b; color:#fff; }
+    .booking-net-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0 0 10px; }
+    .booking-net { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin:0; padding:18px 20px; border-radius:9px; background:#263a2b; color:#fff; }
+    @media(max-width:600px) { .booking-net-grid { grid-template-columns:1fr; } }
     .booking-net h3 { margin:0; font-size:calc(19px * var(--mzc-font-scale,1)); }
     .booking-net .booking-metric-value { margin:6px 0; color:#8bfa88; font-size:calc(48px * var(--mzc-font-scale,1)); }
     .booking-net .booking-metric-delta,.booking-net .booking-metric-note { color:#e2eee1; }
@@ -743,9 +745,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <audio id="booking-sound" src="assets/booking-pop.mp3" preload="auto"></audio>
         <button id="booking-open" class="booking-summary-button" type="button" aria-haspopup="dialog" aria-label="Open booking insights">
           <span class="booking-summary-heading"><strong>Booking insights</strong><small id="booking-summary-range">Year to date · Select for full report</small></span>
-          <span class="booking-summary-metric booking-summary-net" title="Bookings minus cancellations during the selected period"><strong id="booking-summary-net">—</strong><span>Net bookings</span></span>
-          <span class="booking-summary-metric"><strong id="booking-summary-bookings">—</strong><span>Bookings</span></span>
-          <span class="booking-summary-metric"><strong id="booking-summary-cancellations">—</strong><span>Cancellations</span></span>
+          <span class="booking-summary-metric booking-summary-net" title="Booked guests minus guests on cancellations during the selected period"><strong id="booking-summary-net-guests">—</strong><span>Net guests</span></span>
+          <span hidden aria-hidden="true"><strong id="booking-summary-bookings">—</strong><strong id="booking-summary-cancellations">—</strong></span>
           <span class="booking-summary-arrow" aria-hidden="true">↗</span>
         </button>
         <p id="booking-summary-status" class="booking-summary-status" role="status" aria-live="polite">Connecting to booking statistics…</p>
@@ -947,7 +948,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <div class="booking-heading"><div><h2 id="booking-report-title">Booking insights</h2><p>A closer look at bookings, guests and trends.</p></div><button id="booking-close" class="booking-close" type="button" aria-label="Close booking insights">×</button></div>
       <form id="booking-filter" class="booking-filter"><label>From<input id="booking-start" type="date" required></label><label>To<input id="booking-end" type="date" required></label><button id="booking-load" type="submit">Update report</button><span class="booking-report-hint">Compared with the same calendar dates last year.</span></form>
       <p id="booking-report-status" class="booking-report-status" role="status" aria-live="polite"></p>
-      <article class="booking-net"><div><h3>Net bookings</h3><div id="booking-report-net" class="booking-metric-value">—</div><div id="booking-report-net-delta" class="booking-metric-delta">—</div></div><div class="booking-metric-note">Bookings in this period minus cancellations in this period.<br>Cancellations can include bookings made earlier.</div></article>
+      <div class="booking-net-grid">
+        <article class="booking-net"><div><h3>Net bookings</h3><div id="booking-report-net" class="booking-metric-value">—</div><div id="booking-report-net-delta" class="booking-metric-delta">—</div></div><div class="booking-metric-note">Bookings minus cancellations in this period.</div></article>
+        <article class="booking-net"><div><h3>Net guests</h3><div id="booking-report-net-guests" class="booking-metric-value">—</div><div id="booking-report-net-guests-delta" class="booking-metric-delta">—</div></div><div class="booking-metric-note">Guests booked minus guests on cancellations in this period.</div></article>
+      </div>
       <div class="booking-metrics">
         <article class="booking-metric"><h3>Total bookings</h3><div id="booking-report-bookings" class="booking-metric-value">—</div><div id="booking-report-bookings-delta" class="booking-metric-delta">—</div><div class="booking-metric-note">Booking rows created</div></article>
         <article class="booking-metric"><h3>Guests booked</h3><div id="booking-report-people" class="booking-metric-value">—</div><div id="booking-report-people-delta" class="booking-metric-delta">—</div><div class="booking-metric-note">People across booking rows</div></article>
@@ -2522,11 +2526,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
       window.addEventListener('storage',event=>{ if (event.key===fontSizeKey) applyFontSize(event.newValue); });
       // Booking statistics are fetched by the extension; the page never receives its API key.
+      const bookingApiUrl="https://script.google.com/macros/s/AKfycby63zETO3fTJ7ZYQLzVcpgohFFeON9BKl1Da5x5dfOzPorAAxjvMlnAiCJYcM3QXUnXKA/exec";
       const bookingOrigin=location.origin==='null'?'*':location.origin;
       const bookingPending=new Map(), bookingInFlight=new Map();
       const bookingSummaryCacheKey='mzc3-booking-summary-cache-v1';
       const bookingReportCacheKey='mzc3-booking-report-cache-v1';
-      let bookingSequence=0, bookingSummaryBusy=false, bookingSummaryQueued=false, bookingAnimation=0, bookingSummaryAnimation=0;
+      let bookingSequence=0, bookingSummaryBusy=false, bookingSummaryQueued=false, bookingAnimation=0, bookingSummaryAnimation=0, bookingGuestAnimation=0;
       let bookingLastSummary=null, bookingLastReport=null, bookingSoundPending=false;
       function bookingReadCache(key) {
         try { const value=JSON.parse(localStorage.getItem(key)||'null'); return value && typeof value==='object'?value:null; }
@@ -2544,7 +2549,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return new Promise((resolve,reject)=>{
           const timeout=setTimeout(()=>{ bookingPending.delete(requestId); reject(new Error(type==='BOOKING_STATS_PING'?'Booking statistics require the MZC3 extension.':'Booking statistics timed out.')); },timeoutMs);
           bookingPending.set(requestId,{resolve,reject,timeout});
-          window.postMessage({source:'mzc-booking-page',type,requestId,start,end},bookingOrigin);
+          window.postMessage({source:'mzc-booking-page',type,requestId,start,end,...(type==='BOOKING_STATS_REQUEST'?{apiUrl:bookingApiUrl}:{})},bookingOrigin);
         });
       }
       window.addEventListener('message',event=>{
@@ -2627,8 +2632,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         catch { bookingRangeStatus.textContent='Could not save the dates on this device.'; return; }
         bookingRangePreference=next; bookingRangeControls(); bookingUpdateRangeLabel(); bookingRangeStatus.textContent='Dates saved.';
         if (bookingSummaryRange().key!==previousKey) {
-          ++bookingSummaryAnimation;
-          document.getElementById('booking-summary-net').textContent='—';
+          ++bookingSummaryAnimation; ++bookingGuestAnimation;
+          document.getElementById('booking-summary-net-guests').textContent='—';
           document.getElementById('booking-summary-bookings').textContent='—';
           document.getElementById('booking-summary-cancellations').textContent='—';
           document.getElementById('booking-summary-status').textContent='Checking the selected date range…';
@@ -2641,6 +2646,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function bookingCount(value) { return bookingValidNumber(value)?bookingNumber.format(value):'—'; }
       function bookingNet(bookings,cancellations) { return bookingValidNumber(bookings)&&bookingValidNumber(cancellations)?bookings-cancellations:null; }
       function bookingSignedCount(value) { return typeof value==='number' && Number.isFinite(value)?bookingNumber.format(value):'—'; }
+      function bookingNetGuests(data) {
+        const quality=data?.dataQuality;
+        if (!bookingValidNumber(quality?.rowsWithInvalidPeople) || !bookingValidNumber(quality?.rowsWithInvalidCancelledPeople) || quality.rowsWithInvalidPeople>0 || quality.rowsWithInvalidCancelledPeople>0) return null;
+        return bookingNet(data?.bookings?.people,data?.cancellations?.cancelledPeopleInPeriod);
+      }
+      function bookingGuestIssue(data) {
+        const q=data?.dataQuality;
+        if ((q?.rowsWithInvalidPeople||0)>0 || (q?.rowsWithInvalidCancelledPeople||0)>0) return 'Net guests unavailable because some guest counts are missing or invalid.';
+        return 'Net guests unavailable until the booking statistics script is updated.';
+      }
+      function bookingAnimateNetGuests(from,to) {
+        const element=document.getElementById('booking-summary-net-guests'),token=++bookingGuestAnimation;
+        if (typeof to!=='number' || !Number.isFinite(to)) { element.textContent='—'; return; }
+        const initial=typeof from==='number' && Number.isFinite(from)?from:0;
+        if (initial===to || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { element.textContent=bookingSignedCount(to); return; }
+        const started=performance.now();
+        function frame(now) {
+          if (token!==bookingGuestAnimation) return;
+          const progress=Math.min(Math.max(0,now-started)/850,1);
+          element.textContent=bookingSignedCount(Math.round(initial+(to-initial)*(1-Math.pow(1-progress,3))));
+          if (progress<1) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
       function bookingAnimate(id,value,token,signed=false) {
         const element=document.getElementById(id);
         const valid=signed?(v=>typeof v==='number' && Number.isFinite(v)):bookingValidNumber;
@@ -2686,7 +2715,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function bookingSanitizeData(data) {
         const b=data?.bookings || {}, c=data?.cancellations;
         return {bookings:{count:b.count,people:b.people,airIncluded:b.airIncluded,byTour:b.byTour||{},byRateType:b.byRateType||{}},
-          cancellations:c?{cancelledInPeriod:c.cancelledInPeriod}:null,
+          cancellations:c?{cancelledInPeriod:c.cancelledInPeriod,cancelledPeopleInPeriod:c.cancelledPeopleInPeriod}:null,
           dataQuality:data?.dataQuality||{},period:{timeZone:data?.period?.timeZone||''}};
       }
       function bookingPlaySound() {
@@ -2736,7 +2765,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function bookingShowSavedSummary() {
         const range=bookingSummaryRange();
         if (!bookingCacheMatches(bookingLastSummary,range) || !bookingValidNumber(bookingLastSummary.bookings)) return;
-        document.getElementById('booking-summary-net').textContent=bookingSignedCount(bookingNet(bookingLastSummary.bookings,bookingLastSummary.cancellations));
+        bookingAnimateNetGuests(0,bookingLastSummary.netGuests);
         bookingAnimateSummary(0,bookingLastSummary.bookings,0,bookingLastSummary.cancellations);
         document.getElementById('booking-summary-status').textContent='Showing saved counts while checking for updates.';
       }
@@ -2756,14 +2785,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const previous=sameRange?bookingLastSummary.bookings:null;
           const previousCancellations=sameRange?bookingLastSummary.cancellations:null;
           const normalizedCancellations=bookingValidNumber(cancellations)?cancellations:null;
-          document.getElementById('booking-summary-net').textContent=bookingSignedCount(bookingNet(count,normalizedCancellations));
+          const netGuests=bookingNetGuests(data);
+          const previousNetGuests=sameRange && typeof bookingLastSummary.netGuests==='number' && Number.isFinite(bookingLastSummary.netGuests)?bookingLastSummary.netGuests:null;
+          if (netGuests!==previousNetGuests) bookingAnimateNetGuests(previousNetGuests,netGuests);
           const isNew=bookingValidNumber(previous) && count>previous;
           if (count!==previous || normalizedCancellations!==previousCancellations) {
             bookingAnimateSummary(bookingValidNumber(previous)?previous:0,count,bookingValidNumber(previousCancellations)?previousCancellations:0,normalizedCancellations);
           }
-          bookingLastSummary={year:start.slice(0,4),rangeKey:range.key,bookings:count,cancellations:bookingValidNumber(cancellations)?cancellations:null,updatedAt:Date.now()};
+          bookingLastSummary={year:start.slice(0,4),rangeKey:range.key,bookings:count,cancellations:bookingValidNumber(cancellations)?cancellations:null,netGuests,updatedAt:Date.now()};
           bookingWriteCache(bookingSummaryCacheKey,bookingLastSummary);
-          document.getElementById('booking-summary-status').textContent=isNew?`${bookingCount(count-previous)} new booking${count-previous===1?'':'s'} since the last check.`:(bookingSoundPending?'New booking detected. Click anywhere to play the alert.':(cancellations==null?'Cancellation count is unavailable.':''));
+          const summaryMessages=[];
+          if (isNew) summaryMessages.push(`${bookingCount(count-previous)} new booking${count-previous===1?'':'s'} since the last check.`);
+          else if (bookingSoundPending) summaryMessages.push('New booking detected. Click anywhere to play the alert.');
+          if (netGuests===null) summaryMessages.push(bookingGuestIssue(data));
+          document.getElementById('booking-summary-status').textContent=summaryMessages.join(' ');
           if (isNew) bookingPlaySound();
         } catch(error) { document.getElementById('booking-summary-status').textContent=error.message+' Showing the last saved counts if available.'; }
         finally {
@@ -2774,15 +2809,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function renderBookingReport(data,previous,start,end) {
         const token=++bookingAnimation;
         bookingMetric('net',bookingNet(data.bookings?.count,data.cancellations?.cancelledInPeriod),bookingNet(previous?.bookings?.count,previous?.cancellations?.cancelledInPeriod),token,true);
+        bookingMetric('net-guests',bookingNetGuests(data),bookingNetGuests(previous),token,true);
         bookingMetric('bookings',data.bookings?.count,previous?.bookings?.count,token);
         bookingMetric('people',data.bookings?.people,previous?.bookings?.people,token);
         bookingMetric('cancellations',data.cancellations?.cancelledInPeriod,previous?.cancellations?.cancelledInPeriod,token);
         bookingMetric('air',data.bookings?.airIncluded,previous?.bookings?.airIncluded,token);
         bookingBars('booking-report-tours',data.bookings?.byTour); bookingBars('booking-report-rates',data.bookings?.byRateType);
         const quality=data.dataQuality||{};
-        const issues=['rowsMissingBookingNumber','rowsWithInvalidBookingDate','rowsWithInvalidCancellationDate','rowsWithInvalidPeople'].some(key=>Number(quality[key])>0);
+        const issues=['rowsMissingBookingNumber','rowsWithInvalidBookingDate','rowsWithInvalidCancellationDate','rowsWithInvalidPeople','rowsWithInvalidCancelledPeople'].some(key=>Number(quality[key])>0);
         const timezone=typeof data.period?.timeZone==='string' && data.period.timeZone?data.period.timeZone:'spreadsheet time zone';
-        document.getElementById('booking-report-foot').textContent=`Report: ${start} to ${end} · Dates are inclusive · ${timezone} · Each booking row is counted separately. Cancellations reflect the current sheet.${issues?' Some rows have missing or invalid data.':''}`;
+        document.getElementById('booking-report-foot').textContent=`Report: ${start} to ${end} · Dates are inclusive · ${timezone} · Each booking row is counted separately. Cancellations can include bookings made earlier and reflect current sheet values.${issues?' Some rows have missing or invalid data.':''}`;
       }
       let bookingReportBusy=false;
       const bookingDialog=document.getElementById('booking-dialog');
