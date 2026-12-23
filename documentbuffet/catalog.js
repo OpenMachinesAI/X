@@ -551,7 +551,7 @@ function createPage(doc, index, size, heroHeight) {
     '<div class="columns"><div class="column"></div><div class="column"></div><div class="column">' +
     (index === 0 ? frontTourDetails(doc.row) : "") + "</div></div>" +
     "<footer>Mile Zero Tours Ltd. · 108-1175 Cook Street, Victoria BC V8V 4A1 · (250) 590 0811<br>" +
-    "www.MileZeroTours.com · CPBC LIC#67275 · Page " + (index + 1) + "</footer>";
+    "www.MileZeroTours.com · CPBC LIC#67275 · Page <span class='book-page-number'>" + (index + 1) + "</span></footer>";
   return page;
 }
 
@@ -995,7 +995,7 @@ function makeImageSheet(kind, image, project, imagePage) {
     const title=document.createElement('h1'); title.className='cover-title'; title.textContent=project.name;
     const dates=document.createElement('div'); dates.className='cover-dates'; dates.textContent=project.cover.dates || '';
     overlay.append(logo,title,dates); page.append(overlay);
-    const footer=document.createElement('div'); footer.className='cover-footer'; footer.textContent='Complimentary home pickup and return · Travel that starts and ends at your door! We take care of everything in between.'; page.append(footer);
+    const footer=document.createElement('div'); footer.className='cover-footer'; footer.textContent='Complimentary home pickup and return · Travel that starts and ends at your door! We take care of everything in between. · Page '; const number=document.createElement('span'); number.className='book-page-number'; footer.append(number); page.append(footer);
   }
   if (kind==='end') {
     const details=document.createElement('section'); details.className='end-contact';
@@ -1009,13 +1009,16 @@ function makeImageSheet(kind, image, project, imagePage) {
     const owned=document.createElement('span'); owned.textContent='Proud to be BC Owned and Operated';
     marks.append(licence,owned); details.append(heading,card,marks); page.append(details);
   }
+  if (kind==='import' || kind==='end') { const footer=document.createElement('div'); footer.className='image-page-footer'; footer.append('Page '); const number=document.createElement('span'); number.className='book-page-number'; footer.append(number); page.append(footer); }
   sheet.append(page); return sheet;
 }
 function renderProject() {
   const project=currentProject(); if (!project) return;
   prepareProject(project);
   const selected=model, groups=new Map(), warnings=[];
-  $('preview').replaceChildren();
+  const preview=$('preview'), wasTwoPage=preview.classList.contains('two-page-view');
+  if (wasTwoPage) preview.classList.remove('two-page-view'); // Measure and lay out each tour at print size.
+  preview.replaceChildren();
   for (const tour of project.tours) {
     model=tour;
     const result=buildTourPages();
@@ -1034,11 +1037,13 @@ function renderProject() {
   $('preview').replaceChildren(makeImageSheet('cover',project.cover.image,project));
   for (const id of project.blockOrder) for (const sheet of groups.get(id)) $('preview').append(sheet);
   $('preview').append(makeImageSheet('end',project.ending.image,project));
+  $('preview').querySelectorAll('.print-sheet').forEach((sheet,index)=>{ const number=sheet.querySelector('.book-page-number'); if (number) number.textContent=String(index+1); });
   const count=2+[...groups.values()].reduce((sum,group)=>sum+group.length,0);
   $('count').textContent=count+' '+(count===1?'page':'pages');
   $('print').disabled=warnings.some(w=>w.includes('does not fit')) || !project.cover.image || !project.ending.image;
   if (!project.cover.image || !project.ending.image) warnings.push('Choose cover and ending images before printing.');
   $('status').textContent=warnings.join(' · ');
+  if (wasTwoPage) { preview.classList.add('two-page-view'); updateSpreadScale(); }
   renderPageList();
 }
 function renderPageList() {
@@ -1166,8 +1171,36 @@ $('remove-tour').addEventListener('click',()=>{
   model=project.tours[0]; project.selectedId=model?.id || null;
   showEditor(); renderProject(); saveProjects();
 });
+const previewViewButton=$('preview-view');
+let twoPageView=false;
+try { twoPageView=localStorage.getItem('db3-preview-view')==='two'; } catch { /* Use single-page view. */ }
+function updateSpreadScale() {
+  if (!twoPageView) return;
+  const shell=document.querySelector('.preview-shell');
+  const style=getComputedStyle(shell);
+  const width=shell.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+  if (width<=0) return;
+  const sheetWidth=8.5*96+($('print-bleed').checked ? .25*96 : 0);
+  const scale=Math.min(1,Math.max(.1,(width-24)/(2*sheetWidth)));
+  $('preview').style.setProperty('--spread-scale',String(scale));
+}
+if (typeof ResizeObserver!=='undefined') new ResizeObserver(updateSpreadScale).observe(document.querySelector('.preview-shell'));
+else window.addEventListener('resize',updateSpreadScale);
+function updatePreviewView() {
+  $('preview').classList.toggle('two-page-view',twoPageView);
+  updateSpreadScale();
+  previewViewButton.textContent=twoPageView?'View: 2 pages':'View: 1 page';
+  previewViewButton.setAttribute('aria-pressed',String(twoPageView));
+  previewViewButton.setAttribute('aria-label',twoPageView?'Switch to one-page view':'Switch to two-page view');
+}
+previewViewButton.addEventListener('click',()=>{
+  twoPageView=!twoPageView; updatePreviewView();
+  try { localStorage.setItem('db3-preview-view',twoPageView?'two':'one'); } catch { /* Keep this session’s view. */ }
+});
+updatePreviewView();
 $("print-bleed").addEventListener("change", event => {
   document.body.classList.toggle("with-bleed", event.target.checked);
+  updateSpreadScale();
 });
 document.body.classList.toggle("with-bleed", $("print-bleed").checked);
 $("print").addEventListener("click", async () => {
