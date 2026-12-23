@@ -13,6 +13,82 @@ const money = text => text && !/^\$?0(?:\.00)?$/.test(text) ? "$" + text.replace
 let rows = [];
 let model;
 let requestNumber = 0;
+let projects = [], activeProjectId = null, saveChain = Promise.resolve(), dbPromise;
+const makeId = () => globalThis.crypto?.randomUUID?.() || 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+const currentProject = () => projects.find(project => project.id === activeProjectId);
+function openProjectsDb() {
+  if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open('document-buffet-3-projects', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('data');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return dbPromise;
+}
+function saveProjects() {
+  const snapshot = structuredClone({projects, activeProjectId});
+  saveChain = saveChain.catch(() => {}).then(async () => {
+    const db = await openProjectsDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('data', 'readwrite');
+      tx.objectStore('data').put(snapshot, 'projects');
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
+    });
+    $('project-status').textContent = 'Saved on this device.';
+  }).catch(() => { $('project-status').textContent = 'Could not save this project. Check your browser storage.'; });
+}
+function newProject(name) { return {id:makeId(), name, tours:[], order:[], selectedId:null}; }
+async function restoreProjects() {
+  try {
+    const db = await openProjectsDb();
+    const saved = await new Promise((resolve, reject) => {
+      const request = db.transaction('data').objectStore('data').get('projects');
+      request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+    });
+    if (Array.isArray(saved?.projects) && saved.projects.length) {
+      projects = saved.projects; activeProjectId = saved.activeProjectId;
+    }
+  } catch { $('project-status').textContent = 'Project storage is unavailable; changes may not persist.'; }
+  if (!projects.length) { const project = newProject('My first catalog'); projects.push(project); activeProjectId = project.id; }
+  if (!currentProject()) activeProjectId = projects[0].id;
+  chooseProject(activeProjectId, false);
+}
+function projectMenu() {
+  $('project-select').replaceChildren(...projects.map(project => {
+    const option = document.createElement('option'); option.value=project.id; option.textContent=project.name; return option;
+  }));
+  $('project-select').value=activeProjectId;
+}
+function chooseProject(id, save=true) {
+  requestNumber++; activeProjectId=id;
+  const project=currentProject();
+  model=project.tours.find(tour=>tour.id===project.selectedId) || project.tours[0];
+  project.selectedId=model?.id || null;
+  projectMenu(); showEditor(); renderProject(); if (save) saveProjects();
+}
+function showEditor() {
+  $('editor').disabled=!model;
+  fields.forEach(field => { $(field).value=model?.[field] || ''; });
+}
+function selectTour(tour) {
+  if (model===tour) return;
+  model=tour; currentProject().selectedId=tour.id; showEditor(); renderPageList(); saveProjects();
+}
+$('project-select').addEventListener('change', event=>chooseProject(event.target.value));
+$('project-new').addEventListener('click',()=>{
+  const name=prompt('Name your new project:', 'New catalog'); if (name===null || !name.trim()) return;
+  const project=newProject(name.trim()); projects.push(project); chooseProject(project.id);
+});
+$('project-rename').addEventListener('click',()=>{
+  const project=currentProject(), name=prompt('Project name:', project.name);
+  if (name===null || !name.trim()) return; project.name=name.trim(); projectMenu(); saveProjects();
+});
+$('project-delete').addEventListener('click',()=>{
+  const project=currentProject(); if (!confirm('Delete project "'+project.name+'" and all its tours?')) return;
+  projects=projects.filter(item=>item!==project);
+  if (!projects.length) projects.push(newProject('My first catalog'));
+  chooseProject(projects[0].id);
+});
 const fields = ["title", "hero", "itinerary", "included", "hotels", "notes"];
 const photoHeight = 127;
 const minPhotoHeight = 90;
@@ -539,6 +615,7 @@ function setCropPreview(url) {
 }
 
 function photoControl(index) {
+  const doc = model;
   const button = document.createElement("button");
   button.type = "button";
   button.className = index === null ? "photo-control" : "photo-control photo piece";
@@ -553,10 +630,11 @@ function photoControl(index) {
   button.append(image);
   button.addEventListener("click", () => {
     const url = image.getAttribute("src") || "";
-    photoSelection = {doc: model, index, image};
+    selectTour(doc);
+    photoSelection = {doc, index, image};
     $("photo-editor").style.setProperty("--crop-ratio", button.offsetWidth / button.offsetHeight);
     $("crop-status").textContent = "";
-    setCrop(model.crops.get(index) || defaultCrop);
+    setCrop(doc.crops.get(index) || defaultCrop);
     setCropPreview(url);
     $("photo-editor").showModal();
   });
@@ -611,7 +689,7 @@ $("choose-photo").addEventListener("click", () => {
   $("replace-photo").click();
 });
 $("photo-editor").addEventListener("close", () => {
-  if (photoSelection?.replacement) URL.revokeObjectURL(photoSelection.replacement);
+  if (photoSelection?.replacement?.startsWith("blob:")) URL.revokeObjectURL(photoSelection.replacement);
   photoSelection = null;
 });
 $("apply-crop").addEventListener("click", () => {
@@ -630,13 +708,17 @@ $("apply-crop").addEventListener("click", () => {
   model.crops.set(index, crop);
   applyPhotoCrop(image, crop);
   $("photo-editor").close();
+  saveProjects();
 });
 
 $("replace-photo").addEventListener("change", async event => {
   const selection = photoSelection;
   const file = event.target.files[0];
   if (!file || !selection || selection.doc !== model) return;
-  const url = URL.createObjectURL(file);
+  let url;
+  try { url = await new Promise((resolve, reject) => { const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=()=>reject(reader.error); reader.readAsDataURL(file); }); }
+  catch { $('crop-status').textContent='This image could not be opened. Choose a different file.'; return; }
+  if (selection !== photoSelection || selection.doc !== model || !$('photo-editor').open) return;
   const load = Symbol();
   selection.load = load;
   let accepted = false;
@@ -645,7 +727,7 @@ $("replace-photo").addEventListener("change", async event => {
     image.src = url;
     await image.decode();
     if (selection !== photoSelection || selection.doc !== model || selection.load !== load || !$("photo-editor").open) return;
-    if (selection.replacement) URL.revokeObjectURL(selection.replacement);
+    if (selection.replacement?.startsWith("blob:")) URL.revokeObjectURL(selection.replacement);
     selection.replacement = url;
     accepted = true;
     setCrop(defaultCrop);
@@ -656,7 +738,7 @@ $("replace-photo").addEventListener("change", async event => {
       $("crop-status").textContent = "This image could not be opened. Choose a different file.";
     }
   } finally {
-    if (!accepted) URL.revokeObjectURL(url);
+    if (!accepted && url.startsWith("blob:")) URL.revokeObjectURL(url);
   }
 });
 
@@ -711,7 +793,7 @@ function fillPhotos(pages, gallery) {
   return completeRow;
 }
 
-function render() {
+function buildTourPages() {
   const blocks = documentPieces(model);
   const days = parseInt(value(model.row, 2), 10);
   const shortTour = model.short || (days > 0 && days <= 5);
@@ -738,15 +820,7 @@ function render() {
     }
   }
   if (layout.oversized || layout.pages.length > maximum) {
-    const message = document.createElement("p");
-    message.className = "empty";
-    message.textContent = "This tour does not fit in " + maximum + " pages. Shorten the content in the editor and update the preview.";
-    $("preview").replaceChildren(message);
-    $("pages").querySelectorAll("a").forEach(link => link.remove());
-    $("count").textContent = "";
-    $("status").textContent = value(model.row, 0) + " · " + message.textContent;
-    $("print").disabled = true;
-    return;
+    return {pages: [], error: 'This tour does not fit in ' + maximum + ' pages. Shorten the content in the editor and update the preview.'};
   }
   if (layout.pages.length > 1 && model.gallery.length && layout.bottomRowSpace < photoHeight) {
     const total = layout.pages.length;
@@ -763,31 +837,65 @@ function render() {
       }
     }
   }
-  const {pages, oversized} = layout;
-  const sheets = pages.map(page => {
-    const sheet = document.createElement("div");
-    sheet.className = "print-sheet";
-    sheet.append(page);
-    return sheet;
+  return {pages: layout.pages, oversized: layout.oversized};
+}
+function pageKey(tour, index) { return tour.id + ':' + index; }
+function renderProject() {
+  const project=currentProject(); if (!project) return;
+  const selected=model, allPages=new Map(), warnings=[], invalidTours=new Set();
+  $('preview').replaceChildren();
+  for (const tour of project.tours) {
+    model=tour;
+    const result=buildTourPages();
+    if (result.error) { invalidTours.add(tour.id); warnings.push(tour.title + ': ' + result.error); continue; }
+    const sheets=result.pages.map((page,index)=>{
+      const sheet=document.createElement('div'); sheet.className='print-sheet';
+      page.id='page-'+tour.id+'-'+index; sheet.append(page); $('preview').append(sheet);
+      allPages.set(pageKey(tour,index),{sheet,page,tour,index}); return sheet;
+    });
+    if (!fillPhotos(result.pages,tour.gallery)) warnings.push(tour.title+': not enough room for a full photo row.');
+    if (tour.photoError) warnings.push(tour.title+': tour photos could not be loaded.');
+  }
+  model=selected;
+  project.order=project.order.filter(id=>allPages.has(id) || invalidTours.has(id.slice(0,id.lastIndexOf(':'))));
+  for (const id of allPages.keys()) if (!project.order.includes(id)) project.order.push(id);
+  for (const id of project.order) if (allPages.has(id)) $('preview').append(allPages.get(id).sheet);
+  if (!project.tours.length) { const empty=document.createElement('p'); empty.className='empty'; empty.textContent='Add a tour to start building this project.'; $('preview').append(empty); }
+  $('count').textContent=project.order.length+' '+(project.order.length===1?'page':'pages');
+  $('print').disabled=!project.order.length || warnings.some(w=>w.includes('does not fit'));
+  $('status').textContent=warnings.join(' · ');
+  renderPageList();
+}
+function renderPageList() {
+  const project=currentProject(), list=$('page-list'); list.replaceChildren();
+  if (!project) return;
+  let dragging=null;
+  function move(from,to) {
+    if (from<0 || to<0 || from>=project.order.length || to>=project.order.length || from===to) return;
+    const [id]=project.order.splice(from,1); project.order.splice(to,0,id);
+    renderProject(); saveProjects();
+  }
+  project.order.forEach((id,index)=>{
+    const split=id.lastIndexOf(':'), tour=project.tours.find(item=>item.id===id.slice(0,split));
+    if (!tour) return;
+    const pageIndex=Number(id.slice(split+1));
+    const item=document.createElement('div'); item.className='page-item'; item.draggable=true;
+    const select=document.createElement('button'); select.type='button'; select.className='page-select';
+    select.textContent=(index+1)+'. '+tour.title+' · page '+(pageIndex+1);
+    select.setAttribute('aria-current',String(model===tour));
+    select.addEventListener('click',()=>{ selectTour(tour); document.getElementById('page-'+tour.id+'-'+pageIndex)?.scrollIntoView({behavior:'smooth',block:'start'}); });
+    const actions=document.createElement('div'); actions.className='page-actions';
+    for (const [symbol,offset,label] of [['↑',-1,'Move page up'],['↓',1,'Move page down']]) {
+      const button=document.createElement('button'); button.type='button'; button.textContent=symbol; button.title=label; button.setAttribute('aria-label',label+' for '+tour.title+' page '+(pageIndex+1)); button.disabled=index+offset<0 || index+offset>=project.order.length;
+      button.addEventListener('click',()=>move(index,index+offset)); actions.append(button);
+    }
+    item.addEventListener('dragstart',event=>{ dragging=id; event.dataTransfer.effectAllowed='move'; event.dataTransfer.setData('text/plain',id); item.classList.add('dragging'); });
+    item.addEventListener('dragend',()=>{ dragging=null; list.querySelectorAll('.drop-target,.dragging').forEach(el=>el.classList.remove('drop-target','dragging')); });
+    item.addEventListener('dragover',event=>{ event.preventDefault(); item.classList.add('drop-target'); });
+    item.addEventListener('dragleave',()=>item.classList.remove('drop-target'));
+    item.addEventListener('drop',event=>{ event.preventDefault(); item.classList.remove('drop-target'); const dragged=dragging||event.dataTransfer.getData('text/plain'); move(project.order.indexOf(dragged),index); });
+    item.append(select,actions); list.append(item);
   });
-  $("preview").replaceChildren(...sheets);
-  const completePhotoRow = fillPhotos(pages, model.gallery);
-  $("count").textContent = pages.length + (pages.length === 1 ? " page" : " pages");
-  $("pages").querySelectorAll("a").forEach(link => link.remove());
-  pages.forEach((page, i) => {
-    const link = document.createElement("a");
-    link.href = "#" + page.id;
-    link.textContent = "Page " + (i + 1);
-    $("pages").append(link);
-  });
-  $("print").disabled = oversized;
-  $("status").textContent = [
-    value(model.row, 0),
-    !model.itinerary && "The sheet has no itinerary for this departure.",
-    model.photoError && "Tour photos could not be loaded.",
-    !completePhotoRow && "The text leaves too little room for a full photo row on the last page.",
-    oversized && "A single section is too long to print. Shorten it in the editor and update the preview."
-  ].filter(Boolean).join(" · ");
 }
 
 function resolveTour(query) {
@@ -812,14 +920,10 @@ async function loadTour(query) {
     };
     const photos = await tourPhotos(row).catch(() => ({hero: "", gallery: [], photoError: true}));
     if (request !== requestNumber) return;
-    if (model) {
-      [model.heroOverride, ...model.gallery].filter(url => url?.startsWith("blob:")).forEach(url => URL.revokeObjectURL(url));
-    }
-    model = {...doc, ...photos, crops: new Map()};
-    $("tour").value = value(row, 0);
-    fields.forEach(field => { $(field).value = model[field]; });
-    $("editor").disabled = false;
-    render();
+    model = {...doc, ...photos, id:makeId(), crops:new Map()};
+    const project=currentProject(); project.tours.push(model); project.selectedId=model.id;
+    $('tour').value = ''; showEditor(); renderProject(); saveProjects();
+
   } catch (error) {
     if (request === requestNumber) $("status").textContent = error.message;
   }
@@ -854,15 +958,36 @@ $("tour-form").addEventListener("submit", event => {
   event.preventDefault();
   loadSelection($("tour").value);
 });
+let editTimer;
+$('editor').addEventListener('input',event=>{
+  if (!model || !fields.includes(event.target.id)) return;
+  const field=event.target.id;
+  if (field==='hero' && model.hero!==event.target.value && model.heroOverride) {
+    if (model.heroOverride.startsWith('blob:')) URL.revokeObjectURL(model.heroOverride);
+    model.heroOverride=''; model.crops.delete(null);
+  }
+  model[field]=event.target.value;
+  clearTimeout(editTimer);
+  saveProjects();
+  editTimer=setTimeout(()=>{ if (currentProject()) { renderProject(); saveProjects(); } },600);
+});
 $("update").addEventListener("click", () => {
   if ($("hero").value.trim() !== model.hero) {
-    if (model.heroOverride) URL.revokeObjectURL(model.heroOverride);
+    if (model.heroOverride?.startsWith("blob:")) URL.revokeObjectURL(model.heroOverride);
     model.heroOverride = "";
     model.crops.delete(null);
   }
   fields.forEach(field => { model[field] = $(field).value.trim(); });
   model.title ||= value(model.row, 1);
-  render();
+  renderProject(); saveProjects();
+});
+$('remove-tour').addEventListener('click',()=>{
+  if (!model || !confirm('Remove "'+model.title+'" and its pages from this project?')) return;
+  const project=currentProject(), removed=model;
+  project.tours=project.tours.filter(tour=>tour!==removed);
+  project.order=project.order.filter(id=>!id.startsWith(removed.id+':'));
+  model=project.tours[0]; project.selectedId=model?.id || null;
+  showEditor(); renderProject(); saveProjects();
 });
 $("print-bleed").addEventListener("change", event => {
   document.body.classList.toggle("with-bleed", event.target.checked);
@@ -886,4 +1011,8 @@ $("print").addEventListener("click", async () => {
 
 const tour = new URLSearchParams(location.search).get("tour");
 if (tour) $("tour").value = tour;
-loadSelection(tour);
+restoreProjects().then(() => {
+  const existing=tour && currentProject().tours.find(doc=>key(value(doc.row,0))===key(tour));
+  if (existing) { selectTour(existing); loadSelection(null); }
+  else loadSelection(tour);
+});
