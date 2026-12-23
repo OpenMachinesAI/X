@@ -4,17 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Document Buffet 3 | Mile Zero Tours</title>
-  <link rel="stylesheet" href="catalog.css?v=projects-1">
-  <script defer src="catalog.js?v=projects-1"></script>
+  <link rel="stylesheet" href="catalog.css?v=projects-4">
+  <script defer src="catalog.js?v=projects-4"></script>
 </head>
 <body>
-  <main class="app">
+  <section id="project-chooser" class="project-chooser" aria-labelledby="chooser-title">
+    <div class="chooser-card"><header><p class="chooser-eyebrow">DOCUMENT BUFFET 3</p><h1 id="chooser-title">Select a tour</h1><p>Open a catalog or start a new one.</p></header>
+      <div id="chooser-projects" class="chooser-projects"></div><button class="primary" id="chooser-new" type="button">+ New project</button><p id="chooser-status" role="status"></p>
+    </div>
+  </section>
+  <main class="app" id="project-workspace" hidden>
     <aside class="sidebar" aria-label="Document controls">
       <header class="sidebar-header"><strong>Document Buffet 3</strong><span>Catalog Edition</span></header>
       <section class="panel projects-panel" aria-label="Projects">
         <label for="project-select">Project</label>
         <select id="project-select" aria-label="Current project"></select>
-        <div class="project-actions"><button id="project-new" type="button">New project</button><button id="project-rename" type="button">Rename</button><button id="project-delete" type="button">Delete</button></div>
+        <div class="project-actions"><button id="project-back" type="button">All projects</button><button id="project-new" type="button">New project</button><button id="project-rename" type="button">Rename</button><button id="project-delete" type="button">Delete</button></div>
         <p id="project-status" role="status"></p>
       </section>
       <form id="tour-form" class="panel">
@@ -24,8 +29,15 @@
         <button class="primary" id="load" type="submit">Add tour to project</button>
         <p id="status" role="status"></p>
       </form>
+      <section class="panel book-pages-panel" aria-label="Book pages">
+        <h2>Cover &amp; pages</h2>
+        <label for="cover-dates">Cover date line</label><input id="cover-dates" placeholder="e.g. April 2026 to March 2027">
+        <div class="book-actions"><button id="cover-image-button" type="button">Choose cover image</button><button id="cover-random" type="button">Random tour image</button><button id="back-image-button" type="button">Choose ending image</button><button id="back-random" type="button">Random ending image</button><button id="add-image-page" type="button">+ Add image page</button></div>
+        <input id="book-image-input" type="file" accept="image/*" hidden>
+        <p class="page-hint">Cover and ending stay at the start and end. Move tours and image pages between them.</p>
+      </section>
       <div class="sidebar-body">
-        <nav class="panel" id="pages" aria-label="Pages"><h2>Pages</h2><p class="page-hint">Drag or use arrows to reorder.</p><div id="page-list"></div></nav>
+        <nav class="panel" id="pages" aria-label="Pages"><h2>Pages</h2><p class="page-hint">Drag tours or image pages, or use the arrows.</p><div id="page-list"></div></nav>
         <section class="panel" aria-label="Pages editor">
           <h2>Pages Editor</h2>
           <fieldset id="editor" disabled>
@@ -60,6 +72,24 @@
       <input id="replace-photo" type="file" accept="image/*" hidden>
     </section>
   </main>
+  <dialog id="cover-setup" aria-labelledby="cover-setup-title">
+    <form id="cover-setup-form">
+      <p class="setup-step" id="setup-step-label">Step 1 of 4</p><h2 id="cover-setup-title">Create your cover</h2>
+      <section id="setup-name-step"><label for="setup-name">Project name</label><input id="setup-name" maxlength="120" autocomplete="off" placeholder="e.g. Travel Collection" required><p>Your project name will appear on the cover.</p></section>
+      <section id="setup-dates-step" hidden><label for="setup-dates">Cover date line</label><input id="setup-dates" maxlength="150" placeholder="e.g. April 2026 to March 2027"><p>Leave this blank if you don’t need a date line.</p></section>
+      <section id="setup-tour-step" hidden><label for="setup-tour">First tour name or code</label><input id="setup-tour" list="tour-options" autocomplete="off" placeholder="Enter a tour code"><p>Your first tour will be added to this project.</p></section>
+      <section id="setup-image-step" hidden><label for="setup-image">Cover photo (optional)</label><input id="setup-image" type="file" accept="image/*"><img id="setup-image-preview" class="setup-image-preview" alt="Selected cover photo" hidden><p>If you don’t choose a photo, we’ll pick a banner from the tours in this project.</p></section>
+      <p id="setup-status" role="status"></p>
+      <div class="setup-actions"><button id="setup-cancel" type="button">Cancel</button><button id="setup-back" type="button" hidden>Back</button><button class="primary" id="setup-next" type="submit">Next</button></div>
+    </form>
+  </dialog>
+  <dialog id="banner-picker" aria-labelledby="banner-picker-title">
+    <form id="banner-picker-form"><h2 id="banner-picker-title">Choose a banner</h2>
+      <p>Choose a random banner from this project’s tours, or enter a tour code.</p>
+      <label for="banner-tour-code">Tour name or code</label><input id="banner-tour-code" list="tour-options" autocomplete="off" placeholder="Enter a tour code">
+      <p id="banner-picker-status" role="status"></p><div class="setup-actions"><button type="button" id="banner-picker-close">Cancel</button><button type="button" id="banner-picker-random">Random project tour</button><button class="primary" type="submit" id="banner-picker-use">Use tour banner</button></div>
+    </form>
+  </dialog>
   <dialog id="photo-editor" aria-labelledby="photo-editor-title">
     <h2 id="photo-editor-title">Crop photo</h2>
     <div id="crop-frame" class="crop-frame" role="group" tabindex="0" aria-label="Crop preview" aria-describedby="crop-hint">

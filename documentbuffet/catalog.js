@@ -37,7 +37,95 @@ function saveProjects() {
     $('project-status').textContent = 'Saved on this device.';
   }).catch(() => { $('project-status').textContent = 'Could not save this project. Check your browser storage.'; });
 }
-function newProject(name) { return {id:makeId(), name, tours:[], order:[], selectedId:null}; }
+function newProject(name) { return {id:makeId(), name, tours:[], order:[], selectedId:null, imagePages:[], blockOrder:[], cover:{dates:'',image:''}, ending:{image:''}}; }
+function prepareProject(project) {
+  project.imagePages ||= []; project.cover ||= {dates:'',image:''}; project.ending ||= {image:''};
+  if (!Array.isArray(project.blockOrder)) {
+    project.blockOrder=[];
+    for (const page of project.order || []) { const id=page.slice(0,page.lastIndexOf(':')), block='tour:'+id; if (project.tours.some(t=>t.id===id) && !project.blockOrder.includes(block)) project.blockOrder.push(block); }
+  }
+  for (const tour of project.tours) if (!project.blockOrder.includes('tour:'+tour.id)) project.blockOrder.push('tour:'+tour.id);
+  for (const image of project.imagePages) if (!project.blockOrder.includes('image:'+image.id)) project.blockOrder.push('image:'+image.id);
+  const choices=availableTourImages(project);
+  for (const target of ['cover','ending']) if (!project[target].image && choices.length) project[target].image=choices[Math.floor(Math.random()*choices.length)];
+}
+function showProjectChooser() {
+  requestNumber++; $('project-workspace').hidden=true; $('project-chooser').hidden=false;
+  $('chooser-projects').replaceChildren(...projects.map(project=>{
+    const button=document.createElement('button'); button.type='button'; button.className='chooser-project';
+    prepareProject(project);
+    const cover=document.createElement('div'); cover.className='chooser-cover';
+    if (project.cover.image) {
+      const photo=document.createElement('img'); photo.className='chooser-cover-photo'; photo.src=project.cover.image; photo.alt='';
+      const preview=document.createElement('div'); preview.className='chooser-cover-overlay';
+      const logo=document.createElement('img'); logo.className='chooser-cover-logo'; logo.src='assets/milezerotours-wordmark.png'; logo.alt='';
+      const title=document.createElement('div'); title.className='chooser-cover-title'; title.textContent=project.name;
+      const dates=document.createElement('div'); dates.className='chooser-cover-dates'; dates.textContent=project.cover.dates || '';
+      preview.append(logo,title,dates); cover.append(photo,preview);
+    } else { cover.classList.add('chooser-cover-placeholder'); cover.textContent='No cover image yet'; }
+    const name=document.createElement('strong'); name.textContent=project.name;
+    const detail=document.createElement('span'); detail.textContent=project.tours.length+' '+(project.tours.length===1?'tour':'tours');
+    button.append(cover,name,detail); button.addEventListener('click',()=>{ chooseProject(project.id); $('project-chooser').hidden=true; $('project-workspace').hidden=false; renderProject(); }); return button;
+  }));
+}
+$('project-back').addEventListener('click',showProjectChooser);
+let coverSetupStep=0, coverSetupImage='', coverSetupImagePending=null;
+function renderCoverSetup() {
+  ['setup-name-step','setup-dates-step','setup-tour-step','setup-image-step'].forEach((id,index)=>{ $(id).hidden=index!==coverSetupStep; });
+  $('setup-step-label').textContent=`Step ${coverSetupStep+1} of 4`;
+  $('setup-back').hidden=coverSetupStep===0;
+  $('setup-next').textContent=coverSetupStep===3?'Create project':'Next';
+  $('setup-status').textContent='';
+}
+function startCoverSetup() {
+  coverSetupStep=0; coverSetupImage=''; coverSetupImagePending=null;
+  $('cover-setup-form').reset(); $('setup-image-preview').hidden=true; $('setup-image-preview').removeAttribute('src');
+  renderCoverSetup(); $('cover-setup').showModal(); $('setup-name').focus();
+}
+$('chooser-new').addEventListener('click',startCoverSetup);
+$('setup-cancel').addEventListener('click',()=>$('cover-setup').close());
+$('cover-setup').addEventListener('cancel',event=>{ if ($('setup-next').disabled) event.preventDefault(); });
+$('setup-back').addEventListener('click',()=>{ if (coverSetupStep>0) { coverSetupStep--; renderCoverSetup(); } });
+$('setup-image').addEventListener('change',event=>{
+  coverSetupImage=''; const file=event.target.files[0];
+  $('setup-image-preview').hidden=true; $('setup-status').textContent='';
+  if (!file) { coverSetupImagePending=null; return; }
+  coverSetupImagePending=(async()=>{
+    if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
+    const url=await new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=()=>reject(reader.error); reader.readAsDataURL(file); });
+    const image=new Image(); image.src=url; await image.decode();
+    if (event.target.files[0]!==file) return;
+    coverSetupImage=url; $('setup-image-preview').src=url; $('setup-image-preview').hidden=false;
+  })().catch(()=>{ if (event.target.files[0]===file) $('setup-status').textContent='This image could not be opened. Choose another file.'; });
+});
+$('cover-setup-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (coverSetupStep===0 && !$('setup-name').value.trim()) { $('setup-name').focus(); return; }
+  if (coverSetupStep===2 && !$('setup-tour').value.trim()) { $('setup-status').textContent='Enter your first tour name or code.'; $('setup-tour').focus(); return; }
+  if (coverSetupStep<3) { coverSetupStep++; renderCoverSetup(); if (coverSetupStep===1) $('setup-dates').focus(); if (coverSetupStep===2) $('setup-tour').focus(); return; }
+  const next=$('setup-next'), back=$('setup-back'), cancel=$('setup-cancel');
+  next.disabled=back.disabled=cancel.disabled=true;
+  try {
+    if (coverSetupImagePending) await coverSetupImagePending;
+    if ($('setup-image').files.length && !coverSetupImage) { $('setup-status').textContent='Choose a valid image or clear the selection.'; return; }
+    $('setup-status').textContent='Loading your first tour and its banner…';
+    let firstTour;
+    try {
+      indexRequest ||= loadIndex().catch(error=>{ indexRequest=null; throw error; });
+      await indexRequest;
+      firstTour=await makeTourDocument(resolveTour($('setup-tour').value));
+    } catch(error) {
+      coverSetupStep=2; renderCoverSetup(); $('setup-status').textContent=error.message || 'Could not load the tour. Please try again.'; $('setup-tour').focus(); return;
+    }
+    const project=newProject($('setup-name').value.trim()); project.cover.dates=$('setup-dates').value.trim();
+    project.tours.push(firstTour); project.blockOrder.push('tour:'+firstTour.id); project.selectedId=firstTour.id;
+    project.cover.image=coverSetupImage || firstTour.banner || '';
+    project.ending.image=firstTour.banner || '';
+    projects.push(project); chooseProject(project.id); $('cover-setup').close(); $('project-chooser').hidden=true; $('project-workspace').hidden=false; renderProject();
+    if (!project.cover.image || !project.ending.image) $('status').textContent='No banner is available for this tour. Choose a photo or add another tour.';
+  } finally { next.disabled=back.disabled=cancel.disabled=false; }
+});
+
 async function restoreProjects() {
   try {
     const db = await openProjectsDb();
@@ -49,9 +137,10 @@ async function restoreProjects() {
       projects = saved.projects; activeProjectId = saved.activeProjectId;
     }
   } catch { $('project-status').textContent = 'Project storage is unavailable; changes may not persist.'; }
-  if (!projects.length) { const project = newProject('My first catalog'); projects.push(project); activeProjectId = project.id; }
+  if (!projects.length) { activeProjectId=null; showProjectChooser(); return; }
   if (!currentProject()) activeProjectId = projects[0].id;
   chooseProject(activeProjectId, false);
+  showProjectChooser();
 }
 function projectMenu() {
   $('project-select').replaceChildren(...projects.map(project => {
@@ -62,6 +151,8 @@ function projectMenu() {
 function chooseProject(id, save=true) {
   requestNumber++; activeProjectId=id;
   const project=currentProject();
+  prepareProject(project);
+  $("cover-dates").value=project.cover.dates || "";
   model=project.tours.find(tour=>tour.id===project.selectedId) || project.tours[0];
   project.selectedId=model?.id || null;
   projectMenu(); showEditor(); renderProject(); if (save) saveProjects();
@@ -75,19 +166,66 @@ function selectTour(tour) {
   model=tour; currentProject().selectedId=tour.id; showEditor(); renderPageList(); saveProjects();
 }
 $('project-select').addEventListener('change', event=>chooseProject(event.target.value));
-$('project-new').addEventListener('click',()=>{
-  const name=prompt('Name your new project:', 'New catalog'); if (name===null || !name.trim()) return;
-  const project=newProject(name.trim()); projects.push(project); chooseProject(project.id);
-});
+$('project-new').addEventListener('click',startCoverSetup);
 $('project-rename').addEventListener('click',()=>{
   const project=currentProject(), name=prompt('Project name:', project.name);
-  if (name===null || !name.trim()) return; project.name=name.trim(); projectMenu(); saveProjects();
+  if (name===null || !name.trim()) return; project.name=name.trim(); projectMenu(); renderProject(); saveProjects();
 });
 $('project-delete').addEventListener('click',()=>{
   const project=currentProject(); if (!confirm('Delete project "'+project.name+'" and all its tours?')) return;
   projects=projects.filter(item=>item!==project);
-  if (!projects.length) projects.push(newProject('My first catalog'));
+  if (!projects.length) { activeProjectId=null; model=undefined; showProjectChooser(); saveProjects(); return; }
   chooseProject(projects[0].id);
+});
+let bookImageTarget='';
+function availableTourImages(project) {
+  return [...new Set(project.tours.map(tour=>tour.banner || (/\/banner(?:[?#]|$)/i.test(tour.hero || '')?tour.hero:'')).filter(Boolean))];
+}
+function chooseRandomBookImage(project, target) {
+  const choices=availableTourImages(project);
+  if (!choices.length) { $('status').textContent='Add a tour with photos first, or choose an image from your computer.'; return false; }
+  project[target].image=choices[Math.floor(Math.random()*choices.length)]; return true;
+}
+let bannerPickerTarget='cover';
+function openBannerPicker(target) {
+  bannerPickerTarget=target; $('banner-picker-title').textContent=target==='cover'?'Choose a cover banner':'Choose an ending banner';
+  $('banner-tour-code').value=''; $('banner-picker-status').textContent=''; $('banner-picker').showModal();
+}
+$('banner-picker-close').addEventListener('click',()=>$('banner-picker').close());
+$('banner-picker-random').addEventListener('click',()=>{
+  const project=currentProject(), choices=availableTourImages(project);
+  if (!choices.length) { $('banner-picker-status').textContent='No project tours have an available banner. Enter a tour code or add a tour with a banner.'; return; }
+  project[bannerPickerTarget].image=choices[Math.floor(Math.random()*choices.length)]; $('banner-picker').close(); renderProject(); saveProjects();
+});
+$('banner-picker-form').addEventListener('submit',async event=>{
+  event.preventDefault(); const code=$('banner-tour-code').value.trim(), project=currentProject(), target=bannerPickerTarget;
+  if (!code) { $('banner-picker-status').textContent='Enter a tour name or code.'; return; }
+  const use=$('banner-picker-use'); use.disabled=true; $('banner-picker-status').textContent='Loading tour banner…';
+  try {
+    indexRequest ||= loadIndex().catch(error=>{ indexRequest=null; throw error; }); await indexRequest;
+    const row=resolveTour(code), photos=await tourPhotos(row);
+    if (!photos.banner) throw new Error('This tour does not have a banner.');
+    project[target].image=photos.banner; $('banner-picker').close(); if (project===currentProject()) renderProject(); saveProjects();
+  } catch(error) { $('banner-picker-status').textContent=error.message || 'Could not load the tour banner.'; }
+  finally { use.disabled=false; }
+});
+$('cover-dates').addEventListener('input',event=>{ currentProject().cover.dates=event.target.value; renderProject(); saveProjects(); });
+for (const [button,target] of [['cover-image-button','cover'],['back-image-button','ending'],['add-image-page','page']]) {
+  $(button).addEventListener('click',()=>{ bookImageTarget=target; $('book-image-input').value=''; $('book-image-input').click(); });
+}
+for (const [button,target] of [['cover-random','cover'],['back-random','ending']]) {
+  $(button).addEventListener('click',()=>{ if (chooseRandomBookImage(currentProject(),target)) { renderProject(); saveProjects(); } });
+}
+$('book-image-input').addEventListener('change',async event=>{
+  const file=event.target.files[0], project=currentProject(), target=bookImageTarget;
+  if (!file || !file.type.startsWith('image/')) return;
+  try {
+    const url=await new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=()=>reject(reader.error); reader.readAsDataURL(file); });
+    const image=new Image(); image.src=url; await image.decode();
+    if (target==='page') { const page={id:makeId(),name:file.name,image:url}; project.imagePages.push(page); project.blockOrder.push('image:'+page.id); }
+    else project[target].image=url;
+    if (project===currentProject()) renderProject(); saveProjects();
+  } catch { $('status').textContent='This image could not be opened. Choose a different image file.'; }
 });
 const fields = ["title", "hero", "itinerary", "included", "hotels", "notes"];
 const photoHeight = 127;
@@ -203,7 +341,8 @@ async function tourPhotos(row) {
     if (typeof item.url !== "string" || !item.url.startsWith("/imageserve/")) return null;
     return {type: item.type, url: photoUrl(api + item.url)};
   }).filter(item => item?.url);
-  const hero = images.find(item => item.type === "banner") || images.find(item => item.type === "cover");
+  const banner = images.find(item => item.type === 'banner');
+  const hero = banner || images.find(item => item.type === "cover");
   const candidates = [...new Set(images.filter(item => /^carousel-/.test(item.type)).map(item => item.url))]
     .filter(url => url !== hero?.url);
   const gallery = [];
@@ -218,7 +357,7 @@ async function tourPhotos(row) {
       gallery.push(batch[index]);
     });
   }
-  return {hero: hero?.url || "", gallery};
+  return {hero: hero?.url || "", banner: banner?.url || "", gallery};
 }
 
 function siblingsFor(row) {
@@ -839,63 +978,99 @@ function buildTourPages() {
   }
   return {pages: layout.pages, oversized: layout.oversized};
 }
-function pageKey(tour, index) { return tour.id + ':' + index; }
+function makeImageSheet(kind, image, project, imagePage) {
+  const sheet=document.createElement('div'); sheet.className='print-sheet';
+  const page=document.createElement('article'); page.className='page '+kind+'-page';
+  page.id=kind==='import'?'image-page-'+imagePage.id:kind+'-page';
+  if (image) { const photo=document.createElement('img'); photo.className='full-page-image'; photo.src=image; photo.alt=''; page.append(photo); }
+  else { const empty=document.createElement('div'); empty.className=kind==='cover'?'cover-empty':'end-empty'; empty.textContent='Choose an image in Cover & pages'; page.append(empty); }
+  if (kind==='cover' || kind==='end') {
+    const edit=document.createElement('button'); edit.type='button'; edit.className='book-image-picker'; edit.setAttribute('aria-label',kind==='cover'?'Change cover image':'Change ending image');
+    const label=document.createElement('span'); label.textContent='Change image'; edit.append(label); edit.addEventListener('click',()=>openBannerPicker(kind==='cover'?'cover':'ending')); page.append(edit);
+  }
+  if (kind==='cover') {
+    const overlay=document.createElement('div'); overlay.className='cover-overlay';
+    const logo=document.createElement('div'); logo.className='cover-logo-panel';
+    const wordmark=document.createElement('img'); wordmark.src='assets/milezerotours-wordmark.png'; wordmark.alt='MileZeroTours'; logo.append(wordmark);
+    const title=document.createElement('h1'); title.className='cover-title'; title.textContent=project.name;
+    const dates=document.createElement('div'); dates.className='cover-dates'; dates.textContent=project.cover.dates || '';
+    overlay.append(logo,title,dates); page.append(overlay);
+    const footer=document.createElement('div'); footer.className='cover-footer'; footer.textContent='Complimentary home pickup and return · Travel that starts and ends at your door! We take care of everything in between.'; page.append(footer);
+  }
+  if (kind==='end') {
+    const details=document.createElement('section'); details.className='end-contact';
+    const heading=document.createElement('h2'); heading.className='end-heading'; heading.textContent='To book a tour or for more information please contact:';
+    const card=document.createElement('div'); card.className='end-contact-card';
+    const wordmark=document.createElement('img'); wordmark.src='assets/milezerotours-wordmark.png'; wordmark.alt='MileZeroTours';
+    const lines=['Phone: (250) 590 0811','Toll Free: 1 844 590 0811','Email: info@MileZeroTours.com','Website: www.MileZeroTours.com','108-1175 Cook Street, Victoria BC V8V 4A1'];
+    card.append(wordmark); for (const text of lines) { const line=document.createElement('p'); line.textContent=text; card.append(line); }
+    const marks=document.createElement('div'); marks.className='end-marks';
+    const licence=document.createElement('span'); licence.textContent='CPBC LIC#67275';
+    const owned=document.createElement('span'); owned.textContent='Proud to be BC Owned and Operated';
+    marks.append(licence,owned); details.append(heading,card,marks); page.append(details);
+  }
+  sheet.append(page); return sheet;
+}
 function renderProject() {
   const project=currentProject(); if (!project) return;
-  const selected=model, allPages=new Map(), warnings=[], invalidTours=new Set();
+  prepareProject(project);
+  const selected=model, groups=new Map(), warnings=[];
   $('preview').replaceChildren();
   for (const tour of project.tours) {
     model=tour;
     const result=buildTourPages();
-    if (result.error) { invalidTours.add(tour.id); warnings.push(tour.title + ': ' + result.error); continue; }
+    if (result.error) { warnings.push(tour.title + ': ' + result.error); groups.set('tour:'+tour.id,[]); continue; }
     const sheets=result.pages.map((page,index)=>{
       const sheet=document.createElement('div'); sheet.className='print-sheet';
-      page.id='page-'+tour.id+'-'+index; sheet.append(page); $('preview').append(sheet);
-      allPages.set(pageKey(tour,index),{sheet,page,tour,index}); return sheet;
+      page.id='page-'+tour.id+'-'+index; sheet.append(page); $('preview').append(sheet); return sheet;
     });
     if (!fillPhotos(result.pages,tour.gallery)) warnings.push(tour.title+': not enough room for a full photo row.');
     if (tour.photoError) warnings.push(tour.title+': tour photos could not be loaded.');
+    groups.set('tour:'+tour.id,sheets);
   }
   model=selected;
-  project.order=project.order.filter(id=>allPages.has(id) || invalidTours.has(id.slice(0,id.lastIndexOf(':'))));
-  for (const id of allPages.keys()) if (!project.order.includes(id)) project.order.push(id);
-  for (const id of project.order) if (allPages.has(id)) $('preview').append(allPages.get(id).sheet);
-  if (!project.tours.length) { const empty=document.createElement('p'); empty.className='empty'; empty.textContent='Add a tour to start building this project.'; $('preview').append(empty); }
-  $('count').textContent=project.order.length+' '+(project.order.length===1?'page':'pages');
-  $('print').disabled=!project.order.length || warnings.some(w=>w.includes('does not fit'));
+  for (const image of project.imagePages) groups.set('image:'+image.id,[makeImageSheet('import',image.image,project,image)]);
+  project.blockOrder=project.blockOrder.filter(id=>groups.has(id));
+  $('preview').replaceChildren(makeImageSheet('cover',project.cover.image,project));
+  for (const id of project.blockOrder) for (const sheet of groups.get(id)) $('preview').append(sheet);
+  $('preview').append(makeImageSheet('end',project.ending.image,project));
+  const count=2+[...groups.values()].reduce((sum,group)=>sum+group.length,0);
+  $('count').textContent=count+' '+(count===1?'page':'pages');
+  $('print').disabled=warnings.some(w=>w.includes('does not fit')) || !project.cover.image || !project.ending.image;
+  if (!project.cover.image || !project.ending.image) warnings.push('Choose cover and ending images before printing.');
   $('status').textContent=warnings.join(' · ');
   renderPageList();
 }
 function renderPageList() {
-  const project=currentProject(), list=$('page-list'); list.replaceChildren();
-  if (!project) return;
+  const project=currentProject(), list=$('page-list'); list.replaceChildren(); if (!project) return;
+  function fixed(label,id) { const entry=document.createElement('div'); entry.className='page-item fixed-page'; const button=document.createElement('button'); button.type='button'; button.className='page-select'; button.textContent=label; button.addEventListener('click',()=>document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'})); entry.append(button); list.append(entry); }
+  fixed('Cover','cover-page');
   let dragging=null;
   function move(from,to) {
-    if (from<0 || to<0 || from>=project.order.length || to>=project.order.length || from===to) return;
-    const [id]=project.order.splice(from,1); project.order.splice(to,0,id);
-    renderProject(); saveProjects();
+    if (from<0 || to<0 || from>=project.blockOrder.length || to>=project.blockOrder.length || from===to) return;
+    const [id]=project.blockOrder.splice(from,1); project.blockOrder.splice(to,0,id); renderProject(); saveProjects();
   }
-  project.order.forEach((id,index)=>{
-    const split=id.lastIndexOf(':'), tour=project.tours.find(item=>item.id===id.slice(0,split));
-    if (!tour) return;
-    const pageIndex=Number(id.slice(split+1));
+  project.blockOrder.forEach((id,index)=>{
+    const isTour=id.startsWith('tour:'), entity=isTour?project.tours.find(t=>t.id===id.slice(5)):project.imagePages.find(p=>p.id===id.slice(6));
+    if (!entity) return;
     const item=document.createElement('div'); item.className='page-item'; item.draggable=true;
-    const select=document.createElement('button'); select.type='button'; select.className='page-select';
-    select.textContent=(index+1)+'. '+tour.title+' · page '+(pageIndex+1);
-    select.setAttribute('aria-current',String(model===tour));
-    select.addEventListener('click',()=>{ selectTour(tour); document.getElementById('page-'+tour.id+'-'+pageIndex)?.scrollIntoView({behavior:'smooth',block:'start'}); });
+    const select=document.createElement('button'); select.type='button'; select.className='page-select'; select.textContent=isTour?entity.title:'Image: '+entity.name;
+    if (isTour) select.setAttribute('aria-current',String(model===entity));
+    select.addEventListener('click',()=>{ if (isTour) selectTour(entity); document.getElementById(isTour?'page-'+entity.id+'-0':'image-page-'+entity.id)?.scrollIntoView({behavior:'smooth',block:'start'}); });
     const actions=document.createElement('div'); actions.className='page-actions';
-    for (const [symbol,offset,label] of [['↑',-1,'Move page up'],['↓',1,'Move page down']]) {
-      const button=document.createElement('button'); button.type='button'; button.textContent=symbol; button.title=label; button.setAttribute('aria-label',label+' for '+tour.title+' page '+(pageIndex+1)); button.disabled=index+offset<0 || index+offset>=project.order.length;
+    for (const [symbol,offset,label] of [['↑',-1,'Move up'],['↓',1,'Move down']]) {
+      const button=document.createElement('button'); button.type='button'; button.textContent=symbol; button.title=label; button.setAttribute('aria-label',label+' '+(isTour?entity.title:entity.name)); button.disabled=index+offset<0 || index+offset>=project.blockOrder.length;
       button.addEventListener('click',()=>move(index,index+offset)); actions.append(button);
     }
+    if (!isTour) { const remove=document.createElement('button'); remove.type='button'; remove.textContent='×'; remove.title='Remove image page'; remove.setAttribute('aria-label','Remove image page '+entity.name); remove.addEventListener('click',()=>{ if (!confirm('Remove this image page?')) return; project.imagePages=project.imagePages.filter(page=>page!==entity); project.blockOrder=project.blockOrder.filter(block=>block!==id); renderProject(); saveProjects(); }); actions.append(remove); }
     item.addEventListener('dragstart',event=>{ dragging=id; event.dataTransfer.effectAllowed='move'; event.dataTransfer.setData('text/plain',id); item.classList.add('dragging'); });
     item.addEventListener('dragend',()=>{ dragging=null; list.querySelectorAll('.drop-target,.dragging').forEach(el=>el.classList.remove('drop-target','dragging')); });
     item.addEventListener('dragover',event=>{ event.preventDefault(); item.classList.add('drop-target'); });
     item.addEventListener('dragleave',()=>item.classList.remove('drop-target'));
-    item.addEventListener('drop',event=>{ event.preventDefault(); item.classList.remove('drop-target'); const dragged=dragging||event.dataTransfer.getData('text/plain'); move(project.order.indexOf(dragged),index); });
+    item.addEventListener('drop',event=>{ event.preventDefault(); item.classList.remove('drop-target'); const dragged=dragging||event.dataTransfer.getData('text/plain'); move(project.blockOrder.indexOf(dragged),index); });
     item.append(select,actions); list.append(item);
   });
+  fixed('Ending page','end-page');
 }
 
 function resolveTour(query) {
@@ -908,20 +1083,21 @@ function resolveTour(query) {
   throw new Error("Tour not found. Choose a tour code or enter its full name.");
 }
 
+async function makeTourDocument(row) {
+  const doc={row, title:value(row,1), short:isTrue(value(row,27)), itinerary:itineraryText(value(row,22)), included:inclusionText(value(row,23)), hotels:sheetText(value(row,24)), notes:noteText(value(row,36)), departures:siblingsFor(row)};
+  const photos=await tourPhotos(row).catch(()=>({hero:'',banner:'',gallery:[],photoError:true}));
+  return {...doc,...photos,id:makeId(),crops:new Map()};
+}
 async function loadTour(query) {
   const request = ++requestNumber;
   $("status").textContent = "Loading tour details and photos…";
   try {
     const row = resolveTour(query);
-    const doc = {
-      row, title: value(row, 1), short: isTrue(value(row, 27)),
-      itinerary: itineraryText(value(row, 22)), included: inclusionText(value(row, 23)),
-      hotels: sheetText(value(row, 24)), notes: noteText(value(row, 36)), departures: siblingsFor(row)
-    };
-    const photos = await tourPhotos(row).catch(() => ({hero: "", gallery: [], photoError: true}));
+    const doc=await makeTourDocument(row);
     if (request !== requestNumber) return;
-    model = {...doc, ...photos, id:makeId(), crops:new Map()};
-    const project=currentProject(); project.tours.push(model); project.selectedId=model.id;
+    model=doc;
+    const project=currentProject(); project.tours.push(model); project.selectedId=model.id; project.blockOrder.push('tour:'+model.id);
+    for (const target of ['cover','ending']) if (!project[target].image && availableTourImages(project).length) chooseRandomBookImage(project,target);
     $('tour').value = ''; showEditor(); renderProject(); saveProjects();
 
   } catch (error) {
@@ -986,6 +1162,7 @@ $('remove-tour').addEventListener('click',()=>{
   const project=currentProject(), removed=model;
   project.tours=project.tours.filter(tour=>tour!==removed);
   project.order=project.order.filter(id=>!id.startsWith(removed.id+':'));
+  project.blockOrder=project.blockOrder.filter(id=>id!=='tour:'+removed.id);
   model=project.tours[0]; project.selectedId=model?.id || null;
   showEditor(); renderProject(); saveProjects();
 });
@@ -1012,6 +1189,8 @@ $("print").addEventListener("click", async () => {
 const tour = new URLSearchParams(location.search).get("tour");
 if (tour) $("tour").value = tour;
 restoreProjects().then(() => {
+  if (!tour || !currentProject()) { loadSelection(null); return; }
+  $("project-chooser").hidden=true; $("project-workspace").hidden=false; renderProject();
   const existing=tour && currentProject().tours.find(doc=>key(value(doc.row,0))===key(tour));
   if (existing) { selectTour(existing); loadSelection(null); }
   else loadSelection(tour);
