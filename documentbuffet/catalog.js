@@ -1078,7 +1078,7 @@ function makeImageSheet(kind, image, project, imagePage) {
     const wordmark=document.createElement('img'); wordmark.src='assets/milezerotours-wordmark.png'; wordmark.alt='MileZeroTours'; logo.append(wordmark);
     const title=document.createElement('h1'); title.className='cover-title'; title.textContent=project.name;
     const dates=document.createElement('div'); dates.className='cover-dates'; dates.textContent=project.cover.dates || '';
-    if (pageEditMode) {
+    if (pageEditMode!=='off') {
       title.setAttribute('contenteditable','true'); title.setAttribute('aria-label','Project name on cover');
       const oldName=project.name;
       title.addEventListener('input',()=>{ project.name=title.textContent; projectMenu(); saveProjects('typing:cover-name'); });
@@ -1103,13 +1103,13 @@ function makeImageSheet(kind, image, project, imagePage) {
     const textNodes=[heading,...card.querySelectorAll('p'),licence,owned];
     textNodes.forEach((node,index)=>{
       if (typeof project.ending.texts?.[index]==='string') node.textContent=project.ending.texts[index];
-      if (pageEditMode) { node.setAttribute('contenteditable','true'); node.addEventListener('input',()=>{ project.ending.texts=textNodes.map(item=>item.textContent); saveProjects('typing:ending:'+index); }); }
+      if (pageEditMode!=='off') { node.setAttribute('contenteditable','true'); node.addEventListener('input',()=>{ project.ending.texts=textNodes.map(item=>item.textContent); saveProjects('typing:ending:'+index); }); }
     });
   }
   if (kind==='import' || kind==='end') { const footer=document.createElement('div'); footer.className='image-page-footer'; footer.append('Page '); const number=document.createElement('span'); number.className='book-page-number'; footer.append(number); page.append(footer); }
   sheet.append(page); return sheet;
 }
-let pageEditMode=false;
+let pageEditMode='off';
 function findSectionPosition(x,y,width,height,bounds,obstacles) {
   if (width>bounds.right-bounds.left || height>bounds.bottom-bounds.top) return null;
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
@@ -1125,6 +1125,28 @@ function findSectionPosition(x,y,width,height,bounds,obstacles) {
     if (!best || distance<best.distance) best={left,top,distance};
   }
   return best?{x:best.left,y:best.top,width}:null;
+}
+function findFullPosition(x,y,width,height,bounds,obstacles) {
+  if (width>bounds.right-bounds.left || height>bounds.bottom-bounds.top) return null;
+  const left=Math.max(bounds.left,Math.min(bounds.right-width,x)), top=Math.max(bounds.top,Math.min(bounds.bottom-height,y));
+  const collides=obstacles.some(box=>left<box.right-.5 && left+width>box.left+.5 && top<box.bottom-.5 && top+height>box.top+.5);
+  return collides?null:{x:left,y:top,width};
+}
+function findSnapPosition(x,y,width,height,bounds,obstacles,columns) {
+  if (width>bounds.right-bounds.left || height>bounds.bottom-bounds.top) return null;
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+  const wantedX=clamp(x,bounds.left,bounds.right-width), wantedY=clamp(y,bounds.top,bounds.bottom-height);
+  const xs=[bounds.left,bounds.right-width], ys=[bounds.top,bounds.bottom-height,Math.round(wantedY/24)*24];
+  for (const col of columns) { xs.push(col.left,col.right-width); ys.push(col.top,col.bottom-height); }
+  for (const box of obstacles) { xs.push(box.left-width,box.right); ys.push(box.top-height,box.bottom); }
+  const near=(values,wanted,min,max)=>[...new Set(values.map(v=>clamp(v,min,max)).filter(v=>Math.abs(v-wanted)<=120))];
+  let best=null;
+  for (const left of near(xs,wantedX,bounds.left,bounds.right-width)) for (const top of near(ys,wantedY,bounds.top,bounds.bottom-height)) {
+    if (obstacles.some(box=>left<box.right-.5 && left+width>box.left+.5 && top<box.bottom-.5 && top+height>box.top+.5)) continue;
+    const distance=(left-wantedX)**2+(top-wantedY)**2;
+    if (!best || distance<best.distance) best={x:left,y:top,width,distance};
+  }
+  return best?{x:best.x,y:best.y,width}:null;
 }
 function pinSection(section,page,position) {
   if (section.parentElement!==page) {
@@ -1144,7 +1166,7 @@ function applyPageEdits(tour,pages) {
   edits.texts ||= {}; edits.placements ||= {}; edits.free ||= {};
   const occurrences=new Map();
   pages.forEach((page,pageIndex)=>{
-    if (pageEditMode && pageIndex===0) {
+    if (pageEditMode!=='off' && pageIndex===0) {
       const title=page.querySelector('.banner-title h1');
       if (title) {
         title.setAttribute('contenteditable','true'); title.setAttribute('aria-label','Tour title');
@@ -1170,17 +1192,34 @@ function applyPageEdits(tour,pages) {
       const position=free[section.dataset.editSection];
       if (position && ['x','y','width'].every(k=>Number.isFinite(position[k])) && position.width>0) pinSection(section,page,position);
     }
-    if (!pageEditMode) return;
-    let dragged=null, pointerOffset=null;
-    page.addEventListener('dragover',event=>{ if (!dragged) return; event.preventDefault(); event.dataTransfer.dropEffect='move'; page.classList.add('section-drop-page'); });
-    page.addEventListener('dragleave',event=>{ if (!page.contains(event.relatedTarget)) page.classList.remove('section-drop-page'); });
-    page.addEventListener('drop',event=>{
-      if (!dragged) return; event.preventDefault(); page.classList.remove('section-drop-page');
+    if (pageEditMode==='off') return;
+    let dragged=null, pointerOffset=null, dropPreview=null;
+    function hideDropPreview() { if (dropPreview) { dropPreview.remove(); dropPreview=null; } }
+    function findDrop(event) {
       const rect=page.getBoundingClientRect(), scale=rect.width/page.offsetWidth || 1;
       const box=dragged.getBoundingClientRect(), width=box.width/scale, height=box.height/scale;
-      const obstacles=[...page.querySelectorAll('.piece,.column-photos,.hero,.running,footer')].filter(el=>el!==dragged && !dragged.contains(el)).map(el=>{ const r=el.getBoundingClientRect(); return {left:(r.left-rect.left)/scale,right:(r.right-rect.left)/scale,top:(r.top-rect.top)/scale,bottom:(r.bottom-rect.top)/scale}; });
+      const toPage=el=>{ const r=el.getBoundingClientRect(); return {left:(r.left-rect.left)/scale,right:(r.right-rect.left)/scale,top:(r.top-rect.top)/scale,bottom:(r.bottom-rect.top)/scale}; };
+      const obstacles=[...page.querySelectorAll('.piece,.column-photos,.hero,.running,footer')].filter(el=>el!==dragged && !dragged.contains(el)).map(toPage);
       const x=(event.clientX-rect.left)/scale-pointerOffset.x, y=(event.clientY-rect.top)/scale-pointerOffset.y;
-      const position=findSectionPosition(x,y,width,height,{left:4,top:4,right:page.offsetWidth-4,bottom:page.offsetHeight-4},obstacles);
+      const bounds={left:4,top:4,right:page.offsetWidth-4,bottom:page.offsetHeight-4};
+      const position=pageEditMode==='snap'?findSnapPosition(x,y,width,height,bounds,obstacles,columns.map(toPage)):findFullPosition(x,y,width,height,bounds,obstacles);
+      return {position,width,height,x:Math.max(bounds.left,Math.min(bounds.right-width,x)),y:Math.max(bounds.top,Math.min(bounds.bottom-height,y))};
+    }
+    function showDropPreview(result) {
+      if (!dropPreview) { dropPreview=document.createElement('div'); dropPreview.className='section-drop-preview'; dropPreview.setAttribute('aria-hidden','true'); page.append(dropPreview); }
+      const pos=result.position || result;
+      dropPreview.classList.toggle('invalid',!result.position);
+      dropPreview.style.left=pos.x+'px'; dropPreview.style.top=pos.y+'px'; dropPreview.style.width=result.width+'px'; dropPreview.style.height=result.height+'px';
+      dropPreview.textContent=result.position?(pageEditMode==='snap'?'Snap here':'Drop here'):'Not enough space';
+    }
+    page.addEventListener('dragover',event=>{
+      if (!dragged) return; event.preventDefault(); event.dataTransfer.dropEffect='move'; page.classList.add('section-drop-page');
+      showDropPreview(findDrop(event));
+    });
+    page.addEventListener('dragleave',event=>{ if (!page.contains(event.relatedTarget)) { page.classList.remove('section-drop-page'); hideDropPreview(); } });
+    page.addEventListener('drop',event=>{
+      if (!dragged) return; event.preventDefault(); page.classList.remove('section-drop-page');
+      const {position}=findDrop(event); hideDropPreview();
       if (!position) { $('edit-status').textContent='There is not enough open space there. Move the section to a clear area on this page.'; dragged=null; return; }
       edits.free[pageIndex] ||= {}; edits.free[pageIndex][dragged.dataset.editSection]=position;
       pinSection(dragged,page,position); dragged=null; saveProjects(); checkEditedOverflow();
@@ -1189,7 +1228,7 @@ function applyPageEdits(tour,pages) {
       const id=section.dataset.editSection, handle=document.createElement('button');
       handle.type='button'; handle.className='section-drag-handle'; handle.draggable=true; handle.textContent='↕ Move'; handle.setAttribute('aria-label','Drag section '+id);
       handle.addEventListener('dragstart',event=>{ const rect=section.getBoundingClientRect(), scale=page.getBoundingClientRect().width/page.offsetWidth || 1; dragged=section; pointerOffset={x:(event.clientX-rect.left)/scale,y:(event.clientY-rect.top)/scale}; event.dataTransfer.effectAllowed='move'; event.dataTransfer.setData('text/plain',id); });
-      handle.addEventListener('dragend',()=>{ dragged=null; page.classList.remove('section-drop-page'); });
+      handle.addEventListener('dragend',()=>{ dragged=null; hideDropPreview(); page.classList.remove('section-drop-page'); });
       section.prepend(handle);
       for (const target of sectionTextTargets(section)) {
         target.setAttribute('contenteditable','true'); target.setAttribute('spellcheck','true');
@@ -1374,9 +1413,12 @@ $('remove-tour').addEventListener('click',()=>{
   showEditor(); renderProject(); saveProjects();
 });
 $('edit-mode').addEventListener('click',()=>{
-  pageEditMode=!pageEditMode; $('edit-mode').textContent=pageEditMode?'Edit: On':'Edit: Off';
-  $('edit-mode').setAttribute('aria-pressed',String(pageEditMode));
-  $('preview').classList.toggle('edit-active',pageEditMode); renderProject();
+  pageEditMode=pageEditMode==='off'?'snap':pageEditMode==='snap'?'full':'off';
+  const label=pageEditMode==='off'?'Off':pageEditMode==='snap'?'Snap':'Full';
+  const next=pageEditMode==='off'?'Snap':pageEditMode==='snap'?'Full':'Off';
+  $('edit-mode').textContent='Edit: '+label;
+  $('edit-mode').setAttribute('aria-label','Editing mode: '+label+'. Click for '+next+' mode.');
+  $('preview').classList.toggle('edit-active',pageEditMode!=='off'); renderProject();
 });
 const previewViewButton=$('preview-view');
 let twoPageView=false;
