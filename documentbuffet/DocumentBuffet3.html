@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Document Buffet 3 | Mile Zero Tours</title>
-  <link rel="stylesheet" href="catalog.css?v=projects-7">
-  <script defer src="catalog.js?v=projects-7"></script>
+  <link rel="stylesheet" href="catalog.css?v=projects-9">
+  <script defer src="catalog.js?v=projects-9"></script>
 </head>
 <body>
   <section id="project-chooser" class="project-chooser" aria-labelledby="chooser-title">
     <div class="chooser-card"><header><p class="chooser-eyebrow">DOCUMENT BUFFET 3</p><h1 id="chooser-title">Select a tour</h1><p>Open a catalog or start a new one.</p></header>
-      <div id="chooser-projects" class="chooser-projects"></div><button class="primary" id="chooser-new" type="button">+ New project</button><p id="chooser-status" role="status"></p>
+      <div id="chooser-projects" class="chooser-projects"></div><div class="chooser-actions"><button class="primary" id="chooser-new" type="button">+ New project</button><button id="chooser-import" type="button">Import DB3</button><input id="project-import-file" type="file" accept=".db3,application/json" hidden></div><div id="project-context-menu" class="project-context-menu" role="menu" hidden><button id="context-export" type="button" role="menuitem">Export</button><button id="context-delete" type="button" role="menuitem">Delete</button></div><p id="chooser-status" role="status"></p>
     </div>
   </section>
   <main class="app" id="project-workspace" hidden>
@@ -62,7 +62,8 @@
       <header class="topbar">
         <div><b>DB</b> Catalog</div>
         <button id="preview-view" type="button" aria-pressed="false" aria-label="Switch to two-page view">View: 1 page</button>
-        <span id="count"></span>
+        <button id="edit-mode" type="button" aria-pressed="false">Edit: Off</button><button id="undo-edit" type="button" title="Undo" aria-label="Undo" disabled>↶</button><button id="redo-edit" type="button" title="Redo" aria-label="Redo" disabled>↷</button>
+        <span id="edit-status" role="status"></span><span id="count"></span>
         <label class="bleed-toggle" for="print-bleed">
           <input id="print-bleed" type="checkbox">
           ⅛″ Bleed

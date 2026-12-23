@@ -14,6 +14,7 @@ let rows = [];
 let model;
 let requestNumber = 0;
 let projects = [], activeProjectId = null, saveChain = Promise.resolve(), dbPromise;
+let historyProjectId=null, historyStates=[], historyIndex=-1, historyLastTag="", historyLastTime=0;
 const makeId = () => globalThis.crypto?.randomUUID?.() || 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
 const currentProject = () => projects.find(project => project.id === activeProjectId);
 function openProjectsDb() {
@@ -25,7 +26,40 @@ function openProjectsDb() {
   });
   return dbPromise;
 }
-function saveProjects() {
+function historySignature(project) {
+  return JSON.stringify(project,(key,value)=>value instanceof Map?{__db3map:Array.from(value.entries())}:value);
+}
+function updateHistoryButtons() {
+  $('undo-edit').disabled=historyIndex<=0;
+  $('redo-edit').disabled=historyIndex<0 || historyIndex>=historyStates.length-1;
+}
+function initializeHistory(project) {
+  if (historyProjectId===project.id) return;
+  historyProjectId=project.id; historyStates=[{data:structuredClone(project),signature:historySignature(project)}]; historyIndex=0; historyLastTag=''; historyLastTime=0; updateHistoryButtons();
+}
+function rememberHistory(tag) {
+  const project=currentProject(); if (!project || tag==='history') return;
+  if (historyProjectId!==project.id) { initializeHistory(project); return; }
+  const signature=historySignature(project);
+  if (historyStates[historyIndex]?.signature===signature) return;
+  const now=Date.now(), merge=tag && tag.startsWith('typing:') && historyLastTag===tag && now-historyLastTime<1000 && historyIndex===historyStates.length-1 && historyIndex>0;
+  historyStates=historyStates.slice(0,historyIndex+1);
+  const state={data:structuredClone(project),signature};
+  if (merge) historyStates[historyIndex]=state; else { historyStates.push(state); historyIndex++; }
+  if (historyStates.length>30) { historyStates.shift(); historyIndex--; }
+  historyLastTag=tag||''; historyLastTime=now; updateHistoryButtons();
+}
+function moveHistory(delta) {
+  const index=historyIndex+delta;
+  if (index<0 || index>=historyStates.length || historyProjectId!==activeProjectId) return;
+  clearTimeout(editTimer); historyIndex=index; historyLastTag='';
+  const project=structuredClone(historyStates[index].data), at=projects.findIndex(item=>item.id===historyProjectId);
+  if (at<0) return; projects[at]=project; chooseProject(project.id,false); updateHistoryButtons(); saveProjects('history');
+}
+$('undo-edit').addEventListener('click',()=>moveHistory(-1));
+$('redo-edit').addEventListener('click',()=>moveHistory(1));
+function saveProjects(tag) {
+  rememberHistory(tag);
   const snapshot = structuredClone({projects, activeProjectId});
   saveChain = saveChain.catch(() => {}).then(async () => {
     const db = await openProjectsDb();
@@ -34,8 +68,9 @@ function saveProjects() {
       tx.objectStore('data').put(snapshot, 'projects');
       tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
     });
-    $('project-status').textContent = 'Saved on this device.';
-  }).catch(() => { $('project-status').textContent = 'Could not save this project. Check your browser storage.'; });
+    $('project-status').textContent = 'Saved on this device.'; return true;
+  }).catch(() => { $('project-status').textContent = 'Could not save this project. Check your browser storage.'; return false; });
+  return saveChain;
 }
 function newProject(name) { return {id:makeId(), name, tours:[], order:[], selectedId:null, imagePages:[], blockOrder:[], cover:{dates:'',image:''}, ending:{image:''}}; }
 function prepareProject(project) {
@@ -65,9 +100,58 @@ function showProjectChooser() {
     } else { cover.classList.add('chooser-cover-placeholder'); cover.textContent='No cover image yet'; }
     const name=document.createElement('strong'); name.textContent=project.name;
     const detail=document.createElement('span'); detail.textContent=project.tours.length+' '+(project.tours.length===1?'tour':'tours');
-    button.append(cover,name,detail); button.addEventListener('click',()=>{ chooseProject(project.id); $('project-chooser').hidden=true; $('project-workspace').hidden=false; renderProject(); }); return button;
+    button.append(cover,name,detail); button.addEventListener('click',()=>{ chooseProject(project.id); $('project-chooser').hidden=true; $('project-workspace').hidden=false; renderProject(); });
+    button.addEventListener('contextmenu',event=>openProjectContextMenu(event,project)); return button;
   }));
 }
+let contextProject=null;
+function closeProjectContextMenu() { $('project-context-menu').hidden=true; contextProject=null; }
+function openProjectContextMenu(event,project) {
+  event.preventDefault(); contextProject=project;
+  const menu=$('project-context-menu'); menu.hidden=false;
+  menu.style.left=Math.max(0,Math.min(event.clientX,window.innerWidth-menu.offsetWidth-8))+'px';
+  menu.style.top=Math.max(0,Math.min(event.clientY,window.innerHeight-menu.offsetHeight-8))+'px';
+  $('context-export').focus();
+}
+document.addEventListener('pointerdown',event=>{ if (!$('project-context-menu').contains(event.target)) closeProjectContextMenu(); });
+document.addEventListener('keydown',event=>{ if (event.key==='Escape') closeProjectContextMenu(); });
+function exportProject(project) {
+  const data={format:'DocumentBuffet3Project',version:1,project:{...project,tours:project.tours.map(tour=>({...tour,crops:Array.from(tour.crops instanceof Map?tour.crops.entries():[])}))}};
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'}), url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=(project.name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim() || 'catalog')+'.db3';
+  document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function decodeProjectFile(data) {
+  if (!data || data.format!=='DocumentBuffet3Project' || data.version!==1 || !data.project || typeof data.project!=='object') throw new Error('This is not a supported DB3 project file.');
+  const source=data.project;
+  if (typeof source.name!=='string' || !source.name.trim() || !Array.isArray(source.tours) || source.tours.length>1000 || !Array.isArray(source.blockOrder) || !Array.isArray(source.imagePages)) throw new Error('This DB3 project is missing required information.');
+  const project={...source,id:makeId(),name:source.name.trim()};
+  project.tours=source.tours.map(tour=>{
+    if (!tour || typeof tour.id!=='string' || typeof tour.title!=='string' || !Array.isArray(tour.row) || !Array.isArray(tour.gallery) || !Array.isArray(tour.departures) || !Array.isArray(tour.crops)) throw new Error('A tour in this project is invalid.');
+    if (!tour.crops.every(pair=>Array.isArray(pair) && pair.length===2 && (pair[0]===null || Number.isInteger(pair[0])) && pair[1] && ['x','y','zoom'].every(k=>typeof pair[1][k]==='number' && Number.isFinite(pair[1][k])))) throw new Error('An image crop in this project is invalid.');
+    return {...tour,crops:new Map(tour.crops)};
+  });
+  if (!project.imagePages.every(page=>page && typeof page.id==='string' && typeof page.name==='string' && typeof page.image==='string') || !project.blockOrder.every(item=>typeof item==='string')) throw new Error('A page in this project is invalid.');
+  if (!project.cover || typeof project.cover!=='object' || !project.ending || typeof project.ending!=='object') throw new Error('The cover or ending page is invalid.');
+  if (!Array.isArray(project.order)) project.order=[];
+  prepareProject(project); return project;
+}
+$('context-export').addEventListener('click',()=>{ const project=contextProject; closeProjectContextMenu(); if (project) exportProject(project); });
+$('context-delete').addEventListener('click',()=>{
+  const project=contextProject; closeProjectContextMenu(); if (!project || !confirm('Delete project "'+project.name+'" and all its tours?')) return;
+  requestNumber++; projects=projects.filter(item=>item!==project);
+  if (activeProjectId===project.id) activeProjectId=projects[0]?.id || null;
+  showProjectChooser(); saveProjects();
+});
+$('chooser-import').addEventListener('click',()=>{ $('project-import-file').value=''; $('project-import-file').click(); });
+$('project-import-file').addEventListener('change',async event=>{
+  const file=event.target.files[0]; if (!file) return;
+  if (file.size>100*1024*1024) { $('chooser-status').textContent='This DB3 file is too large to import (maximum 100 MB).'; return; }
+  try {
+    const project=decodeProjectFile(JSON.parse(await file.text())); projects.push(project); const saved=await saveProjects(); showProjectChooser();
+    $('chooser-status').textContent=saved?'Imported '+project.name+'.':'Imported for this session, but browser storage could not save it.';
+  } catch(error) { $('chooser-status').textContent='Could not import project: '+(error.message||'Invalid file.'); }
+});
 $('project-back').addEventListener('click',showProjectChooser);
 let coverSetupStep=0, coverSetupImage='', coverSetupImagePending=null;
 function renderCoverSetup() {
@@ -155,7 +239,7 @@ function chooseProject(id, save=true) {
   $("cover-dates").value=project.cover.dates || "";
   model=project.tours.find(tour=>tour.id===project.selectedId) || project.tours[0];
   project.selectedId=model?.id || null;
-  projectMenu(); showEditor(); renderProject(); if (save) saveProjects();
+  projectMenu(); showEditor(); renderProject(); initializeHistory(project); if (save) saveProjects();
 }
 function showEditor() {
   $('editor').disabled=!model;
@@ -994,6 +1078,14 @@ function makeImageSheet(kind, image, project, imagePage) {
     const wordmark=document.createElement('img'); wordmark.src='assets/milezerotours-wordmark.png'; wordmark.alt='MileZeroTours'; logo.append(wordmark);
     const title=document.createElement('h1'); title.className='cover-title'; title.textContent=project.name;
     const dates=document.createElement('div'); dates.className='cover-dates'; dates.textContent=project.cover.dates || '';
+    if (pageEditMode) {
+      title.setAttribute('contenteditable','true'); title.setAttribute('aria-label','Project name on cover');
+      const oldName=project.name;
+      title.addEventListener('input',()=>{ project.name=title.textContent; projectMenu(); saveProjects('typing:cover-name'); });
+      title.addEventListener('blur',()=>{ if (!project.name.trim()) { project.name=oldName; title.textContent=oldName; projectMenu(); saveProjects(); } });
+      dates.setAttribute('contenteditable','true'); dates.setAttribute('aria-label','Cover date line');
+      dates.addEventListener('input',()=>{ project.cover.dates=dates.textContent; $('cover-dates').value=project.cover.dates; saveProjects('typing:cover-dates'); });
+    }
     overlay.append(logo,title,dates); page.append(overlay);
     const footer=document.createElement('div'); footer.className='cover-footer'; footer.textContent='Complimentary home pickup and return · Travel that starts and ends at your door! We take care of everything in between. · Page '; const number=document.createElement('span'); number.className='book-page-number'; footer.append(number); page.append(footer);
   }
@@ -1008,9 +1100,116 @@ function makeImageSheet(kind, image, project, imagePage) {
     const licence=document.createElement('span'); licence.textContent='CPBC LIC#67275';
     const owned=document.createElement('span'); owned.textContent='Proud to be BC Owned and Operated';
     marks.append(licence,owned); details.append(heading,card,marks); page.append(details);
+    const textNodes=[heading,...card.querySelectorAll('p'),licence,owned];
+    textNodes.forEach((node,index)=>{
+      if (typeof project.ending.texts?.[index]==='string') node.textContent=project.ending.texts[index];
+      if (pageEditMode) { node.setAttribute('contenteditable','true'); node.addEventListener('input',()=>{ project.ending.texts=textNodes.map(item=>item.textContent); saveProjects('typing:ending:'+index); }); }
+    });
   }
   if (kind==='import' || kind==='end') { const footer=document.createElement('div'); footer.className='image-page-footer'; footer.append('Page '); const number=document.createElement('span'); number.className='book-page-number'; footer.append(number); page.append(footer); }
   sheet.append(page); return sheet;
+}
+let pageEditMode=false;
+function findSectionPosition(x,y,width,height,bounds,obstacles) {
+  if (width>bounds.right-bounds.left || height>bounds.bottom-bounds.top) return null;
+  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  const wantedX=clamp(x,bounds.left,bounds.right-width), wantedY=clamp(y,bounds.top,bounds.bottom-height);
+  const xs=[wantedX,bounds.left,bounds.right-width], ys=[wantedY,bounds.top,bounds.bottom-height];
+  for (const obstacle of obstacles) { xs.push(obstacle.left-width,obstacle.right); ys.push(obstacle.top-height,obstacle.bottom); }
+  const near=(values,wanted,min,max)=>[...new Set(values.map(v=>clamp(v,min,max)).filter(v=>Math.abs(v-wanted)<=48))];
+  let best=null;
+  for (const left of near(xs,wantedX,bounds.left,bounds.right-width)) for (const top of near(ys,wantedY,bounds.top,bounds.bottom-height)) {
+    const collides=obstacles.some(box=>left<box.right-.5 && left+width>box.left+.5 && top<box.bottom-.5 && top+height>box.top+.5);
+    if (collides) continue;
+    const distance=(left-wantedX)**2+(top-wantedY)**2;
+    if (!best || distance<best.distance) best={left,top,distance};
+  }
+  return best?{x:best.left,y:best.top,width}:null;
+}
+function pinSection(section,page,position) {
+  if (section.parentElement!==page) {
+    const rect=section.getBoundingClientRect(), scale=page.getBoundingClientRect().width/page.offsetWidth || 1;
+    const slot=document.createElement('div'); slot.className='section-slot';
+    slot.style.height=(rect.height/scale)+'px'; slot.style.marginBottom=getComputedStyle(section).marginBottom;
+    section.replaceWith(slot); page.append(section);
+  }
+  section.classList.add('free-section');
+  section.style.left=position.x+'px'; section.style.top=position.y+'px'; section.style.width=position.width+'px';
+}
+function sectionTextTargets(section) {
+  return [...section.querySelectorAll('h2,p,li,dt,dd')].filter(el=>!el.parentElement.closest('h2,p,li,dt,dd'));
+}
+function applyPageEdits(tour,pages) {
+  const edits=tour.pageEdits ||= {texts:{},placements:{}};
+  edits.texts ||= {}; edits.placements ||= {}; edits.free ||= {};
+  const occurrences=new Map();
+  pages.forEach((page,pageIndex)=>{
+    if (pageEditMode && pageIndex===0) {
+      const title=page.querySelector('.banner-title h1');
+      if (title) {
+        title.setAttribute('contenteditable','true'); title.setAttribute('aria-label','Tour title');
+        title.addEventListener('input',()=>{ tour.title=title.textContent; if (model===tour) $('title').value=tour.title; pages.slice(1).forEach(other=>{ const running=other.querySelector('.running'); if (running) running.textContent=tour.title.toUpperCase(); }); renderPageList(); saveProjects('typing:title:'+tour.id); });
+      }
+    }
+    const columns=[...page.querySelectorAll('.column')];
+    for (const section of page.querySelectorAll('.column > .piece')) {
+      const heading=section.querySelector('h2')?.textContent.trim() || section.textContent.trim().slice(0,60);
+      const base=heading||'section', n=(occurrences.get(base)||0)+1; occurrences.set(base,n);
+      const id=base+' #'+n; section.dataset.editSection=id;
+      const saved=edits.texts[id];
+      if (Array.isArray(saved)) sectionTextTargets(section).forEach((target,index)=>{ if (typeof saved[index]==='string') target.textContent=saved[index]; });
+    }
+    const placement=edits.placements[pageIndex];
+    if (Array.isArray(placement)) {
+      const sections=new Map([...page.querySelectorAll('.column > .piece')].map(section=>[section.dataset.editSection,section]));
+      placement.forEach((ids,columnIndex)=>{ if (!Array.isArray(ids) || !columns[columnIndex]) return; for (const id of ids) { const section=sections.get(id); if (section) { columns[columnIndex].append(section); sections.delete(id); } } });
+    }
+    const editableSections=[...page.querySelectorAll('.column > .piece')];
+    const free=edits.free[pageIndex] || {};
+    for (const section of editableSections) {
+      const position=free[section.dataset.editSection];
+      if (position && ['x','y','width'].every(k=>Number.isFinite(position[k])) && position.width>0) pinSection(section,page,position);
+    }
+    if (!pageEditMode) return;
+    let dragged=null, pointerOffset=null;
+    page.addEventListener('dragover',event=>{ if (!dragged) return; event.preventDefault(); event.dataTransfer.dropEffect='move'; page.classList.add('section-drop-page'); });
+    page.addEventListener('dragleave',event=>{ if (!page.contains(event.relatedTarget)) page.classList.remove('section-drop-page'); });
+    page.addEventListener('drop',event=>{
+      if (!dragged) return; event.preventDefault(); page.classList.remove('section-drop-page');
+      const rect=page.getBoundingClientRect(), scale=rect.width/page.offsetWidth || 1;
+      const box=dragged.getBoundingClientRect(), width=box.width/scale, height=box.height/scale;
+      const obstacles=[...page.querySelectorAll('.piece,.column-photos,.hero,.running,footer')].filter(el=>el!==dragged && !dragged.contains(el)).map(el=>{ const r=el.getBoundingClientRect(); return {left:(r.left-rect.left)/scale,right:(r.right-rect.left)/scale,top:(r.top-rect.top)/scale,bottom:(r.bottom-rect.top)/scale}; });
+      const x=(event.clientX-rect.left)/scale-pointerOffset.x, y=(event.clientY-rect.top)/scale-pointerOffset.y;
+      const position=findSectionPosition(x,y,width,height,{left:4,top:4,right:page.offsetWidth-4,bottom:page.offsetHeight-4},obstacles);
+      if (!position) { $('edit-status').textContent='There is not enough open space there. Move the section to a clear area on this page.'; dragged=null; return; }
+      edits.free[pageIndex] ||= {}; edits.free[pageIndex][dragged.dataset.editSection]=position;
+      pinSection(dragged,page,position); dragged=null; saveProjects(); checkEditedOverflow();
+    });
+    for (const section of editableSections) {
+      const id=section.dataset.editSection, handle=document.createElement('button');
+      handle.type='button'; handle.className='section-drag-handle'; handle.draggable=true; handle.textContent='↕ Move'; handle.setAttribute('aria-label','Drag section '+id);
+      handle.addEventListener('dragstart',event=>{ const rect=section.getBoundingClientRect(), scale=page.getBoundingClientRect().width/page.offsetWidth || 1; dragged=section; pointerOffset={x:(event.clientX-rect.left)/scale,y:(event.clientY-rect.top)/scale}; event.dataTransfer.effectAllowed='move'; event.dataTransfer.setData('text/plain',id); });
+      handle.addEventListener('dragend',()=>{ dragged=null; page.classList.remove('section-drop-page'); });
+      section.prepend(handle);
+      for (const target of sectionTextTargets(section)) {
+        target.setAttribute('contenteditable','true'); target.setAttribute('spellcheck','true');
+        target.addEventListener('paste',event=>{ event.preventDefault(); const text=event.clipboardData?.getData('text/plain') || ''; const selection=window.getSelection(); if (!selection || !selection.rangeCount) return; const range=selection.getRangeAt(0); if (!target.contains(range.commonAncestorContainer)) return; range.deleteContents(); const node=document.createTextNode(text); range.insertNode(node); range.setStartAfter(node); range.collapse(true); selection.removeAllRanges(); selection.addRange(range); target.dispatchEvent(new Event('input',{bubbles:true})); });
+        target.addEventListener('input',()=>{ edits.texts[id]=sectionTextTargets(section).map(el=>el.textContent); saveProjects('typing:'+tour.id+':'+id); checkEditedOverflow(); });
+      }
+    }
+  });
+}
+function checkEditedOverflow() {
+  const preview=$('preview');
+  const columnOverflow=[...preview.querySelectorAll('.column')].some(column=>[...column.children].filter(el=>el.classList.contains('piece')).some(el=>el.getBoundingClientRect().bottom>column.getBoundingClientRect().bottom+.5));
+  const freeOverflow=[...preview.querySelectorAll('.free-section')].some(section=>{
+    const page=section.closest('.page'), box=section.getBoundingClientRect(), boundary=page.getBoundingClientRect();
+    if (box.left<boundary.left-.5 || box.top<boundary.top-.5 || box.right>boundary.right+.5 || box.bottom>boundary.bottom+.5) return true;
+    return [...page.querySelectorAll('.piece,.column-photos,.hero,.running,footer')].filter(el=>el!==section && !section.contains(el)).some(el=>{ const r=el.getBoundingClientRect(); return box.left<r.right-.5 && box.right>r.left+.5 && box.top<r.bottom-.5 && box.bottom>r.top+.5; });
+  });
+  const overflow=columnOverflow || freeOverflow;
+  $('print').disabled=preview.dataset.basePrintDisabled==='true' || overflow;
+  const status=$('edit-status'); status.textContent=overflow?'A section overlaps other content or extends beyond its page. Move it or shorten the text before printing.':'';
 }
 function renderProject() {
   const project=currentProject(); if (!project) return;
@@ -1028,6 +1227,7 @@ function renderProject() {
       page.id='page-'+tour.id+'-'+index; sheet.append(page); $('preview').append(sheet); return sheet;
     });
     if (!fillPhotos(result.pages,tour.gallery)) warnings.push(tour.title+': not enough room for a full photo row.');
+    applyPageEdits(tour,result.pages);
     if (tour.photoError) warnings.push(tour.title+': tour photos could not be loaded.');
     groups.set('tour:'+tour.id,sheets);
   }
@@ -1041,9 +1241,11 @@ function renderProject() {
   const count=2+[...groups.values()].reduce((sum,group)=>sum+group.length,0);
   $('count').textContent=count+' '+(count===1?'page':'pages');
   $('print').disabled=warnings.some(w=>w.includes('does not fit')) || !project.cover.image || !project.ending.image;
+  preview.dataset.basePrintDisabled=String($('print').disabled);
   if (!project.cover.image || !project.ending.image) warnings.push('Choose cover and ending images before printing.');
   $('status').textContent=warnings.join(' · ');
   if (wasTwoPage) { preview.classList.add('two-page-view'); updateSpreadScale(); }
+  checkEditedOverflow();
   renderPageList();
 }
 function renderPageList() {
@@ -1149,7 +1351,7 @@ $('editor').addEventListener('input',event=>{
   }
   model[field]=event.target.value;
   clearTimeout(editTimer);
-  saveProjects();
+  saveProjects('typing:editor:'+model.id+':'+field);
   editTimer=setTimeout(()=>{ if (currentProject()) { renderProject(); saveProjects(); } },600);
 });
 $("update").addEventListener("click", () => {
@@ -1170,6 +1372,11 @@ $('remove-tour').addEventListener('click',()=>{
   project.blockOrder=project.blockOrder.filter(id=>id!=='tour:'+removed.id);
   model=project.tours[0]; project.selectedId=model?.id || null;
   showEditor(); renderProject(); saveProjects();
+});
+$('edit-mode').addEventListener('click',()=>{
+  pageEditMode=!pageEditMode; $('edit-mode').textContent=pageEditMode?'Edit: On':'Edit: Off';
+  $('edit-mode').setAttribute('aria-pressed',String(pageEditMode));
+  $('preview').classList.toggle('edit-active',pageEditMode); renderProject();
 });
 const previewViewButton=$('preview-view');
 let twoPageView=false;
