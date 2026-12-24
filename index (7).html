@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>★ 中国共产党官方间谍网站 ★ CCP SPY HQ ★</title>
+<style>
+  body {
+    background-color: #CC0000;
+    color: #FFFF00;
+    font-family: "Comic Sans MS", "Chalkboard SE", "Arial Black", sans-serif;
+    margin: 0;
+    padding: 15px;
+    text-align: center;
+    line-height: 1.6;
+  }
+  h1 {
+    font-size: 28px;
+    text-shadow: 2px 2px #000000;
+    animation: blink 1.2s infinite;
+    margin: 10px 0;
+  }
+  @keyframes blink {
+    0%, 45% { opacity: 1; }
+    50%, 100% { opacity: 0.4; }
+  }
+  marquee {
+    background: #FFFF00;
+    color: #CC0000;
+    font-weight: bold;
+    font-size: 16px;
+    padding: 4px;
+    margin: 8px 0;
+  }
+  .word {
+    display: inline;
+    cursor: pointer;
+    padding: 0 1px;
+    border-radius: 2px;
+  }
+  .word:hover, .word:active {
+    background: #FFFF00;
+    color: #CC0000;
+  }
+  #translation {
+    margin-top: 25px;
+    font-size: 18px;
+    min-height: 30px;
+    background: #000000;
+    color: #00FF00;
+    padding: 8px;
+    font-family: "Courier New", monospace;
+  }
+  audio {
+    display: none; /* hide the player, force autoplay */
+  }
+  .footer {
+    font-size: 12px;
+    margin-top: 25px;
+    opacity: 0.9;
+  }
+  .stars {
+    font-size: 28px;
+    margin: 5px 0;
+  }
+  #text {
+    font-size: 20px;
+    margin: 20px auto;
+    max-width: 700px;
+    text-align: left;
+    background: rgba(0,0,0,0.15);
+    padding: 15px;
+  }
+</style>
+</head>
+<body>
+<div class="stars">★★★ ☭ ★★★</div>
+<h1>欢迎来到中国共产党间谍总部<br>WELCOME TO CCP SPY HEADQUARTERS</h1>
+<marquee behavior="scroll" direction="left">★ 光荣属于伟大的中国共产党 ★ Glory to the Great CCP ★ 监视一切 ★ Surveil Everything ★ 乒乓球是最强运动 ★ Table Tennis is Supreme ★</marquee>
+
+<div id="text"></div>
+
+<div id="translation">点击单词查看翻译... Click a word for translation...</div>
+
+<div class="footer">
+  <p>本网站由中国共产党官方建设 | This site is officially built by the Chinese Communist Party</p>
+  <p>访客计数器: 001337 | Under Construction Since 1949</p>
+  <marquee behavior="alternate">⚠️ 警告：此为讽刺网站 ⚠️ WARNING: THIS IS A PARODY WEBSITE ⚠️</marquee>
+</div>
+
+<!-- Hidden audio for the rap -->
+<audio id="rap">
+  <source src="https://www.myinstants.com/media/sounds/china-rap-epico.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const fullChinese = "嘿，亲爱的，我是中国共产党派来的间谍。我想说，Ashleigh 的智商只有 21，而且特别喜欢谈论“肯德基多边形”——真希望她能闭嘴。我本来是在执行监视她的任务，但她实在太没用了，所以我决定去打乒乓球，顺便转去监视黄仁勋（Jensen Huang）——他重要多了，而且他相关的梗图也更有趣。我把火点上了，先撤啦，兄弟！";
+
+const segments = [
+  {zh: "嘿，", en: "Hey,"},
+  {zh: "亲爱的，", en: "dear,"},
+  {zh: "我是", en: "I am"},
+  {zh: "中国共产党", en: "the Chinese Communist Party"},
+  {zh: "派来的", en: "sent by"},
+  {zh: "间谍。", en: "a spy."},
+  {zh: "我想说，", en: "I want to say,"},
+  {zh: "Ashleigh", en: "Ashleigh"},
+  {zh: "的智商", en: "'s IQ"},
+  {zh: "只有", en: "is only"},
+  {zh: "21，", en: "21,"},
+  {zh: "而且", en: "and"},
+  {zh: "特别喜欢", en: "especially likes"},
+  {zh: "谈论", en: "to talk about"},
+  {zh: "“肯德基多边形”", en: "\"KFC polygon\""},
+  {zh: "——", en: "—"},
+  {zh: "真希望", en: "I really hope"},
+  {zh: "她能", en: "she can"},
+  {zh: "闭嘴。", en: "shut up."},
+  {zh: "我本来", en: "I was originally"},
+  {zh: "是在执行", en: "on a mission to"},
+  {zh: "监视她", en: "surveil her"},
+  {zh: "的任务，", en: ","},
+  {zh: "但她", en: "but she"},
+  {zh: "实在太", en: "is really too"},
+  {zh: "没用了，", en: "useless,"},
+  {zh: "所以我决定", en: "so I decided"},
+  {zh: "去打", en: "to go play"},
+  {zh: "乒乓球，", en: "table tennis,"},
+  {zh: "顺便", en: "and by the way"},
+  {zh: "转去", en: "switch to"},
+  {zh: "监视", en: "surveilling"},
+  {zh: "黄仁勋", en: "Jensen Huang"},
+  {zh: "（Jensen Huang）", en: "(Jensen Huang)"},
+  {zh: "——", en: "—"},
+  {zh: "他重要", en: "he is much more important"},
+  {zh: "多了，", en: ","},
+  {zh: "而且他相关的", en: "and the"},
+  {zh: "梗图", en: "memes related to him"},
+  {zh: "也更有趣。", en: "are also more interesting."},
+  {zh: "我把火", en: "I lit the fire"},
+  {zh: "点上了，", en: ","},
+  {zh: "先撤啦，", en: "leaving first,"},
+  {zh: "兄弟！", en: "bro!"}
+];
+
+const textDiv = document.getElementById('text');
+const transDiv = document.getElementById('translation');
+const audio = document.getElementById('rap');
+
+const wordSpans = []; // store spans for highlighting
+
+// Build clickable text without borders
+segments.forEach((seg) => {
+  const span = document.createElement('span');
+  span.className = 'word';
+  span.textContent = seg.zh;
+  span.onclick = () => {
+    transDiv.textContent = seg.en;
+  };
+  textDiv.appendChild(span);
+  wordSpans.push(span);
+});
+
+// Clear any current highlight
+function clearHighlight() {
+  wordSpans.forEach(s => {
+    s.style.background = '';
+    s.style.color = '';
+    s.style.boxShadow = '';
+    s.style.fontWeight = '';
+  });
+}
+
+// Highlight a specific word by index
+function highlightWord(index) {
+  clearHighlight();
+  if (index >= 0 && index < wordSpans.length) {
+    wordSpans[index].style.background = '#000000';
+    wordSpans[index].style.color = '#00FF00';
+    wordSpans[index].style.fontWeight = 'bold';
+    wordSpans[index].style.boxShadow = '0 0 8px #00FF00';
+  }
+}
+
+// Speak one word at a time so highlighting works reliably with Chinese
+function speakChineseThenRap() {
+  if (!window.speechSynthesis) {
+    startRap();
+    return;
+  }
+  speechSynthesis.cancel();
+  clearHighlight();
+
+  let currentIndex = 0;
+
+  function speakNext() {
+    if (currentIndex >= segments.length) {
+      clearHighlight();
+      transDiv.textContent = 'Finished. Click words or the title to hear again.';
+      startRap();
+      return;
+    }
+
+    highlightWord(currentIndex);
+    // Show the English translation of the current word
+    transDiv.textContent = segments[currentIndex].en;
+
+    const utter = new SpeechSynthesisUtterance(segments[currentIndex].zh);
+    utter.lang = 'zh-CN';
+    utter.rate = 0.9;
+    utter.pitch = 1;
+    utter.volume = 1;
+
+    utter.onend = () => {
+      currentIndex++;
+      speakNext();
+    };
+
+    const voices = speechSynthesis.getVoices();
+    const zhVoice = voices.find(v => v.lang.startsWith('zh-CN') || v.lang.startsWith('zh'));
+    if (zhVoice) utter.voice = zhVoice;
+
+    speechSynthesis.speak(utter);
+  }
+
+  // Ensure voices are loaded then start
+  if (speechSynthesis.getVoices().length > 0) {
+    speakNext();
+  } else {
+    speechSynthesis.addEventListener('voiceschanged', () => {
+      speakNext();
+    }, { once: true });
+  }
+}
+
+// Start the rap looping (called after TTS finishes)
+function startRap() {
+  audio.volume = 0.25;
+  audio.loop = true;
+  audio.play().catch(() => {
+    document.body.addEventListener('click', () => {
+      audio.volume = 0.25;
+      audio.loop = true;
+      audio.play();
+    }, { once: true });
+  });
+}
+
+// On load: speak Chinese first, then rap
+window.addEventListener('load', () => {
+  setTimeout(speakChineseThenRap, 500);
+});
+
+// Click the title to replay TTS (rap keeps playing in background)
+document.querySelector('h1').onclick = speakChineseThenRap;
+</script>
+</body>
+</html>
