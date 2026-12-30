@@ -2105,7 +2105,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (backup?.format!=='MZCPRF'||backup?.product!=='MileZeroCenter'||backup?.version!==1||!backup.data||typeof backup.data!=='object'||Array.isArray(backup.data)) {
           alert('This file is not a supported MileZeroTours Centre profile.'); return;
         }
-        const entries=Object.entries(backup.data);
+        // Older profiles may contain this temporary, computer-specific migration flag.
+        const entries=Object.entries(backup.data).filter(([key])=>key!==libraryMigrationKey);
         if (!entries.length||entries.some(([key,value])=>!isMzcStorageKey(key)||typeof value!=='string')) {
           alert('The profile file contains invalid or unsupported data.'); return;
         }
@@ -3927,6 +3928,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         return Object.fromEntries(Object.entries(data).sort(([a],[b])=>a.localeCompare(b)));
       }
       function cloudProfile(data=cloudData()) { return {format:'MZCPRF',version:1,product:'MileZeroCenter',data}; }
+      function cloudProfileData(data) {
+        // An older client could have uploaded the local-only library migration marker.
+        // Ignore only this known marker; other unsupported data must still fail validation.
+        return Object.fromEntries(Object.entries(data).filter(([key])=>key!==libraryMigrationKey && !cloudMessageKeys.has(key)).sort(([a],[b])=>a.localeCompare(b)));
+      }
       function cloudSame(a,b) { return JSON.stringify(a)===JSON.stringify(b); }
       function cloudFingerprint(data) {
         const text=JSON.stringify(data); let hash=2166136261;
@@ -3991,7 +3997,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         try {
           Object.keys(previous).forEach(key=>localStorage.removeItem(key));
           for (const [key,value] of Object.entries(remote.profile.data)) {
-            if (cloudMessageKeys.has(key)) continue;
+            if (cloudMessageKeys.has(key) || key===libraryMigrationKey) continue;
             if (!isMzcStorageKey(key) || typeof value!=='string') throw new Error('Invalid profile data');
             localStorage.setItem(key,value);
           }
@@ -4019,7 +4025,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         cloudBusy=true;
         try {
           const remote=await cloudRequest('/profile');
-          const local=cloudData(), remoteData=Object.fromEntries(Object.entries(remote.profile.data).filter(([key])=>!cloudMessageKeys.has(key)).sort(([a],[b])=>a.localeCompare(b)));
+          const local=cloudData(), remoteData=cloudProfileData(remote.profile.data);
           remote.profile.data=remoteData;
           if (remote.version!==cloudDevice.version && !cloudSame(local,remoteData)) {
             const hasLocalChanges=cloudFingerprint(local)!==cloudDevice.baseline;
@@ -4066,7 +4072,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         cloudBusy=true;
         try {
           const [remote,messages]=await Promise.all([cloudRequest('/profile'),cloudRequest('/messages')]);
-          remote.profile.data=Object.fromEntries(Object.entries(remote.profile.data).filter(([key])=>!cloudMessageKeys.has(key)).sort(([a],[b])=>a.localeCompare(b)));
+          remote.profile.data=cloudProfileData(remote.profile.data);
           remote.messages=messages;
           cloudOffer(remote);
         } catch(error) { cloudUi('Could not load the master computer’s data. Open CloudSync Setup to retry.'); }
