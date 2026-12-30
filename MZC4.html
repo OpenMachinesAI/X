@@ -777,6 +777,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .library-action { width:100%; margin-top:auto; padding:9px 10px; border:2px solid #111; border-radius:7px; background:#00d2c9; color:#041513; font:inherit; font-size:18px; font-weight:800; cursor:pointer; }
     .library-action[data-installed="true"] { background:#edf4eb; color:#243824; }
     .library-action:disabled { cursor:wait; opacity:.65; }
+    .library-delete { width:100%; margin-top:8px; padding:8px 10px; border:2px solid #8b1717; border-radius:7px; background:#fff; color:#9d1717; font:inherit; font-weight:800; cursor:pointer; }
+    .library-delete:disabled { opacity:.65; cursor:wait; }
     #library-upload { max-width:680px; padding:24px; border:2px solid #111; border-radius:10px; background:#fff; }
     #library-upload h3 { margin:0 0 12px; font-size:28px; }
     #library-upload .field { display:block; margin:12px 0; color:#1c2b1e; }
@@ -2521,7 +2523,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const libraryDialog=document.getElementById('app-library-dialog');
       const libraryList=document.getElementById('library-list-view'), libraryUpload=document.getElementById('library-upload-overlay'), libraryUploadForm=document.getElementById('library-upload');
       const libraryStatus=document.getElementById('library-status'), libraryUploadStatus=document.getElementById('library-upload-status');
-      const libraryPending=new Map(); let librarySeq=0, libraryData={apps:[],installs:[]}, libraryBusy=false;
+      const libraryPending=new Map(); let librarySeq=0, libraryData={apps:[],installs:[]}, libraryBusy=false, libraryLoaded=false;
       const libraryOrigin=location.origin==='null'?'*':location.origin;
       window.addEventListener('message',event=>{
         if (event.source!==window || event.origin!==location.origin || event.data?.source!=='mzc4-library-extension') return;
@@ -2582,7 +2584,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const user=typeof payload.user==='string'?payload.user.trim().replace(/\s+/g,' '):'',url=libraryCanonicalUrl(payload.url);
           if (!user || user.length>80 || !url) throw new Error('Enter a valid profile name and app URL.');
           let app=null,changed=false;
-          if (action==='publish') {
+          if (action==='delete') {
+            const index=data.apps.findIndex(item=>item && String(item.id)===String(payload.id) && libraryCanonicalUrl(item.url)===url);
+            if (index<0) throw new Error('This app is no longer in the library. Refresh and try again.');
+            app=data.apps[index];
+            if (typeof app.submittedBy!=='string' || app.submittedBy.trim().replace(/\s+/g,' ').toLocaleLowerCase()!==user.toLocaleLowerCase()) throw new Error('You can only delete apps submitted under your profile name.');
+            data.apps.splice(index,1);
+            data.installs=data.installs.filter(item=>libraryCanonicalUrl(item?.url)!==url);
+            changed=true;
+          } else if (action==='publish') {
             const name=typeof payload.name==='string'?payload.name.trim().replace(/\s+/g,' '):'';
             if (!name || name.length>48) throw new Error('Enter a valid app name.');
             if (data.apps.some(item=>item && libraryCanonicalUrl(item.url)===url)) throw new Error('An app with this URL is already in the library.');
@@ -2590,7 +2600,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             data.apps.push(app); changed=true;
           } else if (!['install','uninstall'].includes(action)) throw new Error('Unsupported library action.');
           let record=data.installs.find(item=>item && libraryCanonicalUrl(item.url)===url);
-          if (action==='uninstall') {
+          if (action==='delete') { /* Removing an app also removes its install list. */ }
+          else if (action==='uninstall') {
             if (record && Array.isArray(record.users)) { const users=record.users.filter(name=>typeof name!=='string' || name.toLocaleLowerCase()!==user.toLocaleLowerCase()); changed=changed || users.length!==record.users.length; record.users=users; }
           } else {
             if (!record) { record={url,users:[]}; data.installs.push(record); }
@@ -2598,7 +2609,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             if (!record.users.some(name=>typeof name==='string' && name.toLocaleLowerCase()===user.toLocaleLowerCase())) { record.users.push(user); changed=true; }
           }
           if (!changed) return {app,data};
-          const saved=await mzc4BridgeRequest({service:'github-library',method:'PUT',body:{message:action==='publish'?'Add an app to MZC App Library':action==='uninstall'?'Remove an MZC app install':'Record an MZC app install',content:pageLibraryEncode(data),sha:file.sha,branch:'main'}});
+          const saved=await mzc4BridgeRequest({service:'github-library',method:'PUT',body:{message:action==='delete'?'Delete an app from MZC App Library':action==='publish'?'Add an app to MZC App Library':action==='uninstall'?'Remove an MZC app install':'Record an MZC app install',content:pageLibraryEncode(data),sha:file.sha,branch:'main'}});
           if (saved.ok) return {app,data};
           if ([409,422].includes(saved.status) && attempt<2) continue;
           if ([409,422].includes(saved.status)) throw new Error('The library changed while saving. Please try again.');
@@ -2608,7 +2619,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       async function libraryRequest(action,payload={}) {
         let modern=true; try { await apiReadyCheck(); } catch { modern=false; }
-        if (!modern) { await libraryMessage('PING',null,null,1800); return libraryMessage('REQUEST',action,payload,90000); }
+        if (!modern) { if (action==='delete') throw new Error('Update the V4 extension to delete library apps.'); await libraryMessage('PING',null,null,1800); return libraryMessage('REQUEST',action,payload,90000); }
         const run=()=>pageLibraryRequest(action,payload); const task=pageLibraryQueue.then(run,run); pageLibraryQueue=task.catch(()=>{}); return task;
       }
       function libraryValidData(data) { return data && data.version===1 && Array.isArray(data.apps) && Array.isArray(data.installs); }
@@ -2671,7 +2682,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (existing) { existing.shared=app; if (app.source) existing.source=String(app.source).slice(0,40); }
           else entries.set(url,{key:url,url,name:app.name.slice(0,48),description:typeof app.description==='string'?app.description.slice(0,160):'',source:typeof app.source==='string'?app.source.slice(0,40):'Web app',shared:app,icon:libraryIconSource(app.iconUrl)});
         }
-        return [...entries.values()];
+        return [...entries.values()].filter(entry=>!libraryLoaded || !entry.tile || entry.tile.dataset.custom!=='true' || entry.shared);
       }
       function libraryIsInstalled(entry) {
         const tile=entry.tile; if (!tile || libraryHiddenIds.has(tile.dataset.id)) return false;
@@ -2692,14 +2703,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const users=document.createElement('p'); users.className='library-users'; const people=entry.url?libraryPeople(entry.url):[]; users.textContent=people.length?'Installed by: '+people.join(', '):'No recorded installs yet';
           const button=document.createElement('button'); button.type='button'; button.className='library-action'; const installed=libraryIsInstalled(entry); button.dataset.installed=String(installed);
           button.textContent=!entry.url?'Included in MileZeroTours Centre':installed?'Remove from homepage':'Install to MileZeroTours Centre'; button.disabled=!entry.url || libraryBusy;
-          button.addEventListener('click',()=>void changeLibraryInstall(entry,!installed)); card.append(top,description,users,button); grid.append(card);
+          button.addEventListener('click',()=>void changeLibraryInstall(entry,!installed)); card.append(top,description,users,button);
+          const owner=typeof entry.shared?.submittedBy==='string'?entry.shared.submittedBy.trim().replace(/\s+/g,' ').toLocaleLowerCase():'';
+          const user=savedProfile?.name?.trim().replace(/\s+/g,' ').toLocaleLowerCase()||'';
+          if (owner && user && owner===user && entry.shared?.id) {
+            const remove=document.createElement('button'); remove.type='button'; remove.className='library-delete'; remove.textContent='Delete from library'; remove.disabled=libraryBusy;
+            remove.addEventListener('click',()=>void deleteLibraryApp(entry)); card.append(remove);
+          }
+          grid.append(card);
         }
         if (!grid.childElementCount) { const empty=document.createElement('p'); empty.textContent='No apps match your search.'; grid.append(empty); }
       }
       function librarySetBusy(busy) { libraryBusy=busy; document.getElementById('library-close').disabled=busy; document.getElementById('library-new').disabled=busy; document.getElementById('library-publish').disabled=busy; document.getElementById('library-upload-cancel').disabled=busy; document.getElementById('library-upload-close').disabled=busy; document.getElementById('library-upload-back').disabled=busy; document.getElementById('library-icon-url-load').disabled=busy; libraryUploadForm.querySelectorAll('input,select').forEach(field=>{ field.disabled=busy; }); renderLibrary(); }
       async function refreshLibrary() {
         libraryStatus.textContent='Loading shared apps…';
-        try { const data=await libraryRequest('list'); if (!libraryValidData(data)) throw new Error('The shared library has an unsupported format.'); libraryData=data; libraryStatus.textContent='Browse the available apps.'; }
+        try { const data=await libraryRequest('list'); if (!libraryValidData(data)) throw new Error('The shared library has an unsupported format.'); libraryData=data; libraryLoaded=true; libraryStatus.textContent='Browse the available apps.'; }
         catch(error) { libraryStatus.textContent=error.message+' Showing apps available on this computer.'; }
         renderLibrary();
       }
@@ -2723,6 +2741,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         localStorage.setItem(libraryHiddenKey,JSON.stringify([...libraryHiddenIds]));
         localStorage.setItem(catalogKey,JSON.stringify(tiles.map(tileRecord)));
         saveOrder(); renderPinnedApps(); applyFilter();
+      }
+      async function deleteLibraryApp(entry) {
+        if (libraryBusy || !entry.shared?.id) return;
+        const user=savedProfile?.name?.trim(); if (!user) { libraryStatus.textContent='Set your profile name first.'; return; }
+        if (!window.confirm(`Delete “${entry.name}” from the shared App Library for everyone? Existing copies on homepages will remain.`)) return;
+        librarySetBusy(true); libraryStatus.textContent='Deleting app from the library…';
+        try {
+          const result=await libraryRequest('delete',{id:entry.shared.id,url:entry.url,user});
+          if (!libraryValidData(result?.data)) throw new Error('The library response was invalid. Refresh to check whether the app was deleted.');
+          libraryData=result.data; libraryLoaded=true;
+          libraryStatus.textContent='App deleted from the shared library. Existing homepage copies remain.';
+        } catch(error) { libraryStatus.textContent=error.message; }
+        finally { librarySetBusy(false); }
       }
       async function changeLibraryInstall(entry,install) {
         if (libraryBusy) return;
