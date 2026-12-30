@@ -785,6 +785,40 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .library-upload-actions button { padding:10px 16px; border:2px solid #111; border-radius:6px; background:#00d2c9; color:#111; font:inherit; font-size:18px; font-weight:800; cursor:pointer; }
     .library-upload-actions button[type="button"] { background:#f1f1f1; }
     @media(max-width:600px) { .library-shell { width:calc(100% - 24px); padding-top:14px; } .library-header { align-items:flex-start; flex-wrap:wrap; } .library-brand img { width:56px; height:56px; } .library-brand h2 { font-size:38px; } .library-header-actions button { font-size:18px; padding:9px 14px; } .library-icon { width:68px; height:68px; } }
+
+    .library-upload-overlay { position:fixed; z-index:200; inset:0; display:grid; place-items:center; padding:20px; overflow:auto; background:rgba(255,255,255,.78); }
+    .library-upload-overlay[hidden] { display:none; }
+    #library-upload { position:relative; width:min(680px,100%); max-width:none; max-height:calc(100dvh - 40px); overflow:auto; padding:34px 38px; border:5px solid #090909; border-radius:28px; box-shadow:0 14px 45px #0003; }
+    #library-upload h3 { margin:8px 35px 8px; text-align:center; font-size:clamp(38px,5vw,62px); line-height:1; }
+    .library-upload-intro { max-width:440px; margin:12px auto 28px; text-align:center; font-size:22px; line-height:1.2; }
+    .library-upload-close { position:absolute; top:14px; right:20px; padding:0; border:0; background:transparent; color:#111; font:inherit; font-size:42px; line-height:1; cursor:pointer; }
+    .library-step-label { margin:0; color:#3b6040; text-transform:uppercase; font-size:14px; letter-spacing:.06em; font-weight:bold; }
+    #library-upload .field { font-size:18px; font-weight:bold; }
+    #library-upload input:not([type="radio"]),#library-upload select { min-height:48px; font-size:19px; }
+    .library-icon-choices { display:flex; flex-wrap:wrap; gap:10px 18px; margin:18px 0 0; padding:0; border:0; }
+    .library-icon-choices legend { margin-bottom:8px; font-size:18px; font-weight:bold; }
+    .library-icon-choices label { display:flex; align-items:center; gap:6px; }
+    .library-icon-choices input { width:16px; height:16px; margin:0; }
+    .library-icon-preview { display:block; width:74px; height:74px; margin:12px 0; object-fit:contain; background:#f3f3f3; border-radius:8px; }
+    .library-icon-preview[hidden],#library-icon-custom-options[hidden],#library-icon-file-wrap[hidden],#library-icon-url-wrap[hidden],#library-step-url[hidden],#library-step-brand[hidden],#library-step-category[hidden],#library-upload-back[hidden] { display:none; }
+    .library-icon-note { color:#536454; font-size:14px; }
+    .library-upload-actions { justify-content:center; margin-top:28px; }
+    .library-upload-actions button { min-width:120px; }
+    #library-upload-status { color:#a00000; }
+    @media(max-width:600px) { #library-upload { padding:28px 20px; border-radius:20px; } #library-upload h3 { font-size:36px; } .library-upload-intro { font-size:18px; } }
+    .v4-visually-hidden { position:absolute!important; width:1px!important; height:1px!important; padding:0!important; margin:-1px!important; overflow:hidden!important; clip:rect(0,0,0,0)!important; white-space:nowrap!important; border:0!important; }
+    .library-favicon-choice { align-items:center; }
+    .library-favicon-choice .library-icon-preview { flex-basis:auto; margin:0 8px 0 0; }
+
+
+    #extension-version-notice { width:min(530px,calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; padding:30px; border:4px solid #111; border-radius:18px; background:#f7f8f5; color:#111; text-align:center; }
+    #extension-version-notice::backdrop { background:#0009; }
+    .version-notice-logo { width:92px; height:92px; object-fit:contain; }
+    #extension-version-title { position:static; width:auto; height:auto; overflow:visible; clip:auto; margin:8px 0; font-size:calc(38px * var(--mzc-font-scale,1)); line-height:1; }
+    .version-notice-copy { margin:16px 0; font-size:calc(20px * var(--mzc-font-scale,1)); line-height:1.25; }
+    .version-notice-actions { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:10px; }
+    .version-notice-actions a,.version-notice-actions button { display:inline-block; min-width:140px; padding:11px 18px; border:0; border-radius:7px; background:#111; color:white; font:inherit; font-size:calc(18px * var(--mzc-font-scale,1)); font-weight:bold; text-decoration:none; cursor:pointer; }
+    .version-notice-actions button { background:#dedede; color:#111; }
   </style>
 </head>
 <body>
@@ -826,7 +860,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <button type="button" class="page-tab" id="updates-tab" role="tab" aria-controls="updates-page" aria-selected="false">Updates <span id="updates-badge" class="updates-badge" hidden></span></button>
     </nav>
     <section id="updates-page" class="updates-page" role="tabpanel" aria-labelledby="updates-tab" hidden>
-      <div class="updates-heading"><div><h2 id="updates-title">Latest from MZC</h2><p id="updates-description">Recent form activity · 48 hours, with weekend carryover on Monday. Past updates sync when CloudSync is connected.</p></div><div class="updates-heading-actions"><span id="cleanup-controls" class="cleanup-controls" hidden><label for="cleanup-period">Delete older than</label><select id="cleanup-period"><option value="never">Never</option><option value="14">2 weeks</option><option value="30">30 days</option><option value="6months">6 months</option></select><button id="cleanup-updates" type="button" disabled>Delete old updates</button></span><button id="show-past-updates" type="button" aria-pressed="false">Show past</button><button id="refresh-updates" type="button">Refresh</button><button id="notify-me" class="v3-notify" type="button" aria-pressed="false" title="Notify me about new messages">🔔 Notify me</button></div></div>
+      <div class="updates-heading"><div><h2 id="updates-title">Latest from MZC</h2><p id="updates-description" class="v4-visually-hidden">Recent form activity</p></div><div class="updates-heading-actions"><span id="cleanup-controls" class="cleanup-controls" hidden><label for="cleanup-period">Delete older than</label><select id="cleanup-period"><option value="never">Never</option><option value="14">2 weeks</option><option value="30">30 days</option><option value="6months">6 months</option></select><button id="cleanup-updates" type="button" disabled>Delete old updates</button></span><button id="show-past-updates" type="button" aria-pressed="false">Show past</button><button id="refresh-updates" type="button">Refresh</button><button id="notify-me" class="v3-notify" type="button" aria-pressed="false" title="Notify me about new messages">🔔 Notify me</button></div></div>
       <div id="updates-status" class="updates-status" role="status">Checking for updates…</div>
       <div id="updates-list" class="updates-list"></div>
     </section>
@@ -840,7 +874,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <span hidden aria-hidden="true"><strong id="booking-summary-bookings">—</strong><strong id="booking-summary-cancellations">—</strong></span>
           <span class="booking-summary-arrow" aria-hidden="true">↗</span>
         </button>
-        <p id="booking-summary-status" class="booking-summary-status" role="status" aria-live="polite">Connecting to booking statistics…</p>
+        <p id="booking-summary-status" class="booking-summary-status v4-visually-hidden" role="status" aria-live="polite">Connecting to booking statistics…</p>
       </div>
       <main id="groups">
       <section class="group pinned-group" data-group="Pinned" aria-label="Pinned apps">
@@ -922,20 +956,46 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <footer>MileZeroTours Centre V4 · MZT Employee Services</footer>
   </div>
 
+  <dialog id="extension-version-notice" aria-labelledby="extension-version-title" aria-describedby="extension-version-copy">
+    <img class="version-notice-logo" src="icons/MZTICON.png" alt="">
+    <h1 id="extension-version-title">New MZC Version Available</h1>
+    <p id="extension-version-copy" class="version-notice-copy"></p>
+    <div class="version-notice-actions"><a id="extension-version-download" href="https://drive.google.com/drive/folders/1nKJuXYYYAPdaixO6qeuH-ZclLTpzf2ho?usp=sharing" target="_blank" rel="noopener noreferrer">Open download folder</a><button id="extension-version-later" type="button">Later</button></div>
+  </dialog>
   <dialog id="app-library-dialog" aria-labelledby="library-title">
     <div class="library-shell">
       <div class="library-header"><div class="library-brand"><img src="icons/MZTICON.png" alt=""><h2 id="library-title">App Library</h2></div><div class="library-header-actions"><button type="button" id="library-new">New App</button><button type="button" id="library-close">Exit</button></div></div>
-      <p class="library-privacy">App details and the names of people who install them are saved in the shared GitHub file and may be public.</p>
       <div id="library-list-view"><div class="library-tools"><input id="library-search" type="search" placeholder="Search apps…" aria-label="Search App Library"><p id="library-status" role="status" aria-live="polite"></p></div><div id="library-grid" class="library-grid"></div></div>
-      <form id="library-upload" hidden><h3>Add an app to the library</h3><p>Publish an app for other users and add it to your homepage.</p>
-        <label class="field">App name<input id="library-name" required maxlength="48"></label>
-        <label class="field">App URL<input id="library-url" type="url" required maxlength="2048" placeholder="https://example.com"></label>
-        <label class="field">Description<input id="library-description" maxlength="160"></label>
-        <label class="field">Source<select id="library-source"><option>Web app</option><option>AppSheet</option><option>MileZeroTours</option><option>Google</option></select></label>
-        <label class="field">Homepage section<select id="library-group"><option value="Google">Business Apps</option><option value="AppSheet">AppSheet</option><option value="PublicMZT">Public MZT</option><option value="PrivateMZT">Private MZT</option></select></label>
-        <label class="field">Icon image URL (optional)<input id="library-icon-url" type="url" maxlength="2048" placeholder="https://example.com/icon.png"></label>
-        <p id="library-upload-status" role="status"></p><div class="library-upload-actions"><button type="button" id="library-upload-cancel">Cancel</button><button type="submit" id="library-publish">Publish and add</button></div>
-      </form>
+      <div id="library-upload-overlay" class="library-upload-overlay" role="dialog" aria-modal="true" aria-labelledby="library-upload-title" hidden>
+        <form id="library-upload" aria-labelledby="library-upload-title" novalidate>
+          <button type="button" id="library-upload-close" class="library-upload-close" aria-label="Close upload form">×</button>
+          <p id="library-step-label" class="library-step-label">Step 1 of 3 · App URL</p>
+          <h3 id="library-upload-title">Upload new App</h3><p class="library-upload-intro">This will add an app to your menu and to the Employee Library.</p>
+          <section id="library-step-url"><label class="field">App URL<input id="library-url" type="text" inputmode="url" maxlength="2048" placeholder="Enter an App URL" autocomplete="url"></label></section>
+          <section id="library-step-brand" hidden>
+            <label class="field">App name<input id="library-name" maxlength="48" placeholder="Enter an app name"></label>
+            <fieldset class="library-icon-choices library-favicon-choice"><legend>Use this app icon?</legend>
+              <img id="library-favicon-preview" class="library-icon-preview" alt="Suggested website icon">
+              <label><input type="radio" name="library-use-favicon" value="yes" checked> Yes</label>
+              <label><input type="radio" name="library-use-favicon" value="no"> No, choose another icon</label>
+            </fieldset>
+            <fieldset id="library-icon-custom-options" class="library-icon-choices" hidden><legend>Choose an icon</legend>
+              <label><input type="radio" name="library-icon-mode" value="upload" checked> Upload an icon</label>
+              <label><input type="radio" name="library-icon-mode" value="url"> Use an image URL</label>
+            </fieldset>
+            <label id="library-icon-file-wrap" class="field" hidden>Choose an image<input id="library-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,image/vnd.microsoft.icon,.ico"></label>
+            <div id="library-icon-url-wrap" hidden><label class="field">Icon image URL<input id="library-icon-url" type="text" inputmode="url" maxlength="2048" placeholder="https://example.com/icon.png"></label><button type="button" id="library-icon-url-load">Load icon</button></div>
+            <img id="library-icon-preview" class="library-icon-preview" alt="Selected app icon" hidden><p class="library-icon-note">Icons are resized and stored in the library as image data.</p>
+          </section>
+          <section id="library-step-category" hidden>
+            <label class="field">Description<input id="library-description" maxlength="160" placeholder="Describe the app"></label>
+            <label class="field">Source<select id="library-source"><option>Web app</option><option>AppSheet</option><option>MileZeroTours</option><option>Google</option></select></label>
+            <label class="field">Homepage section<select id="library-group"><option value="Google">Business Apps</option><option value="AppSheet">AppSheet</option><option value="PublicMZT">Public MZT</option><option value="PrivateMZT">Private MZT</option></select></label>
+          </section>
+          <p id="library-upload-status" role="status"></p>
+          <div class="library-upload-actions"><button type="button" id="library-upload-cancel">Cancel</button><button type="button" id="library-upload-back" hidden>Back</button><button type="submit" id="library-publish">Next</button></div>
+        </form>
+      </div>
     </div>
   </dialog>
   <dialog id="migration-dialog" aria-labelledby="migration-title">
@@ -1811,7 +1871,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (record.custom) tile.dataset.custom = 'true';
         moveTile(tile, record.group);
         const hasBundledAppIcon = Boolean(tile.querySelector('.tile-icon img[src^="icons/"]'));
-        const customIcon=libraryCanonicalUrl(record.customIcon);
+        const customIcon=libraryIconSource(record.customIcon);
         if (customIcon && record.custom) {
           tile.dataset.customIcon=customIcon; const image=document.createElement('img'); image.alt=''; image.src=customIcon;
           image.onerror=()=>loadFavicon(tile,record.url,record.name); tile.querySelector('.tile-icon').replaceChildren(image);
@@ -2426,10 +2486,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
       function libraryCanonicalUrl(value) {
         if (typeof value!=='string' || !value.trim()) return '';
-        try { const url=new URL(value); return ['http:','https:'].includes(url.protocol) && !url.username && !url.password ? url.href : ''; } catch { return ''; }
+        let raw=value.trim();
+        if (raw.startsWith('//')) raw='https:'+raw;
+        else if (!/^https?:\/\//i.test(raw)) {
+          if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^[^/:]+:\d+(?:[/?#]|$)/.test(raw)) return '';
+          raw='https://'+raw;
+        }
+        try { const url=new URL(raw); return ['http:','https:'].includes(url.protocol) && !url.username && !url.password ? url.href : ''; } catch { return ''; }
+      }
+      function libraryIconSource(value) {
+        if (typeof value!=='string') return '';
+        if (value.length<=16000 && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(value)) return value;
+        return libraryCanonicalUrl(value);
       }
       const libraryDialog=document.getElementById('app-library-dialog');
-      const libraryList=document.getElementById('library-list-view'), libraryUpload=document.getElementById('library-upload');
+      const libraryList=document.getElementById('library-list-view'), libraryUpload=document.getElementById('library-upload-overlay'), libraryUploadForm=document.getElementById('library-upload');
       const libraryStatus=document.getElementById('library-status'), libraryUploadStatus=document.getElementById('library-upload-status');
       const libraryPending=new Map(); let librarySeq=0, libraryData={apps:[],installs:[]}, libraryBusy=false;
       const libraryOrigin=location.origin==='null'?'*':location.origin;
@@ -2448,7 +2519,79 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           window.postMessage({source:'mzc4-library-page',type,action,payload,requestId},libraryOrigin);
         });
       }
-      async function libraryRequest(action,payload={}) { await libraryMessage('PING',null,null,1800); return libraryMessage('REQUEST',action,payload,90000); }
+      const apiPending=new Map(); let apiSequence=0, apiReady=null, pageLibraryQueue=Promise.resolve();
+      window.addEventListener('message',event=>{
+        if (event.source!==window || event.origin!==location.origin || event.data?.source!=='mzc4-api-extension') return;
+        const pending=apiPending.get(event.data.requestId); if (!pending || !['READY','RESULT'].includes(event.data.type)) return;
+        clearTimeout(pending.timer); apiPending.delete(event.data.requestId);
+        if (event.data.type==='READY' || event.data.ok===true) pending.resolve(event.data.data);
+        else pending.reject(new Error(event.data.error||'The API request failed.'));
+      });
+      function apiMessage(type,request,timeout) {
+        const requestId='api-'+Date.now().toString(36)+'-'+(++apiSequence);
+        return new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>{ apiPending.delete(requestId); reject(new Error(type==='PING'?'Reload the V4 extension to use the API bridge.':'The API request timed out.')); },timeout);
+          apiPending.set(requestId,{resolve,reject,timer}); window.postMessage({source:'mzc4-api-page',type,request,requestId},libraryOrigin);
+        });
+      }
+      function apiReadyCheck() { return apiReady ||= apiMessage('PING',null,1800).then(()=>true).catch(error=>{ apiReady=null; throw error; }); }
+      async function mzc4BridgeRequest(request) {
+        if (!request || typeof request!=='object') throw new Error('Provide an API request.');
+        await apiReadyCheck(); return apiMessage('REQUEST',request,40000);
+      }
+      window.MZC4Bridge=Object.freeze({request:mzc4BridgeRequest});
+      function pageLibraryDecode(content) {
+        if (typeof content!=='string') throw new Error('The GitHub file is too large or cannot be read.');
+        let raw; try { const binary=atob(content.replace(/\s/g,'')); raw=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(binary,c=>c.charCodeAt(0))); } catch { throw new Error('The GitHub file could not be decoded.'); }
+        if (!raw.trim()) return {version:1,apps:[],installs:[]};
+        let data; try { data=JSON.parse(raw); } catch { throw new Error('applibrary.json is not valid JSON. No changes were made.'); }
+        if (!libraryValidData(data)) throw new Error('applibrary.json has an unsupported format. No changes were made.');
+        return data;
+      }
+      function pageLibraryEncode(data) {
+        const bytes=new TextEncoder().encode(JSON.stringify(data,null,2)+'\n');
+        if (bytes.length>800000) throw new Error('The library file is full. Contact the administrator.');
+        let binary=''; for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192)); return btoa(binary);
+      }
+      async function pageLibraryRequest(action,payload) {
+        if (action==='fetch-icon') { const response=await mzc4BridgeRequest({service:'http',method:'GET',url:payload.url,responseType:'image'}); return {dataUrl:response.data}; }
+        for (let attempt=0;attempt<3;attempt++) {
+          const response=await mzc4BridgeRequest({service:'github-library',method:'GET'});
+          if (!response.ok) throw new Error('GitHub could not load the App Library (HTTP '+response.status+').');
+          const file=response.data; if (!file || typeof file.sha!=='string') throw new Error('GitHub did not return a file revision.');
+          const data=pageLibraryDecode(file.content); if (action==='list') return data;
+          const user=typeof payload.user==='string'?payload.user.trim().replace(/\s+/g,' '):'',url=libraryCanonicalUrl(payload.url);
+          if (!user || user.length>80 || !url) throw new Error('Enter a valid profile name and app URL.');
+          let app=null,changed=false;
+          if (action==='publish') {
+            const name=typeof payload.name==='string'?payload.name.trim().replace(/\s+/g,' '):'';
+            if (!name || name.length>48) throw new Error('Enter a valid app name.');
+            if (data.apps.some(item=>item && libraryCanonicalUrl(item.url)===url)) throw new Error('An app with this URL is already in the library.');
+            app={id:crypto.randomUUID(),name,url,description:String(payload.description||'').trim().slice(0,160),group:['AppSheet','Google','PublicMZT','PrivateMZT'].includes(payload.group)?payload.group:'Google',source:String(payload.source||'Web app').trim().slice(0,40),iconUrl:libraryIconSource(payload.iconUrl)||'',submittedBy:user,createdAt:new Date().toISOString()};
+            data.apps.push(app); changed=true;
+          } else if (!['install','uninstall'].includes(action)) throw new Error('Unsupported library action.');
+          let record=data.installs.find(item=>item && libraryCanonicalUrl(item.url)===url);
+          if (action==='uninstall') {
+            if (record && Array.isArray(record.users)) { const users=record.users.filter(name=>typeof name!=='string' || name.toLocaleLowerCase()!==user.toLocaleLowerCase()); changed=changed || users.length!==record.users.length; record.users=users; }
+          } else {
+            if (!record) { record={url,users:[]}; data.installs.push(record); }
+            if (!Array.isArray(record.users)) throw new Error('The library installation list has an unsupported format.');
+            if (!record.users.some(name=>typeof name==='string' && name.toLocaleLowerCase()===user.toLocaleLowerCase())) { record.users.push(user); changed=true; }
+          }
+          if (!changed) return {app,data};
+          const saved=await mzc4BridgeRequest({service:'github-library',method:'PUT',body:{message:action==='publish'?'Add an app to MZC App Library':action==='uninstall'?'Remove an MZC app install':'Record an MZC app install',content:pageLibraryEncode(data),sha:file.sha,branch:'main'}});
+          if (saved.ok) return {app,data};
+          if ([409,422].includes(saved.status) && attempt<2) continue;
+          if ([409,422].includes(saved.status)) throw new Error('The library changed while saving. Please try again.');
+          throw new Error('GitHub could not save the App Library (HTTP '+saved.status+').');
+        }
+        throw new Error('The library changed repeatedly. Please try again.');
+      }
+      async function libraryRequest(action,payload={}) {
+        let modern=true; try { await apiReadyCheck(); } catch { modern=false; }
+        if (!modern) { await libraryMessage('PING',null,null,1800); return libraryMessage('REQUEST',action,payload,90000); }
+        const run=()=>pageLibraryRequest(action,payload); const task=pageLibraryQueue.then(run,run); pageLibraryQueue=task.catch(()=>{}); return task;
+      }
       function libraryValidData(data) { return data && data.version===1 && Array.isArray(data.apps) && Array.isArray(data.installs); }
       function libraryPeople(url) {
         const match=libraryData.installs.find(item=>item && libraryCanonicalUrl(item.url)===url);
@@ -2468,7 +2611,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (!url || typeof app.name!=='string' || !app.name.trim()) continue;
           const existing=entries.get(url);
           if (existing) { existing.shared=app; if (app.source) existing.source=String(app.source).slice(0,40); }
-          else entries.set(url,{key:url,url,name:app.name.slice(0,48),description:typeof app.description==='string'?app.description.slice(0,160):'',source:typeof app.source==='string'?app.source.slice(0,40):'Web app',shared:app,icon:libraryCanonicalUrl(app.iconUrl)});
+          else entries.set(url,{key:url,url,name:app.name.slice(0,48),description:typeof app.description==='string'?app.description.slice(0,160):'',source:typeof app.source==='string'?app.source.slice(0,40):'Web app',shared:app,icon:libraryIconSource(app.iconUrl)});
         }
         return [...entries.values()];
       }
@@ -2495,19 +2638,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
         if (!grid.childElementCount) { const empty=document.createElement('p'); empty.textContent='No apps match your search.'; grid.append(empty); }
       }
-      function librarySetBusy(busy) { libraryBusy=busy; document.getElementById('library-close').disabled=busy; document.getElementById('library-new').disabled=busy; document.getElementById('library-publish').disabled=busy; document.getElementById('library-upload-cancel').disabled=busy; renderLibrary(); }
+      function librarySetBusy(busy) { libraryBusy=busy; document.getElementById('library-close').disabled=busy; document.getElementById('library-new').disabled=busy; document.getElementById('library-publish').disabled=busy; document.getElementById('library-upload-cancel').disabled=busy; document.getElementById('library-upload-close').disabled=busy; document.getElementById('library-upload-back').disabled=busy; document.getElementById('library-icon-url-load').disabled=busy; libraryUploadForm.querySelectorAll('input,select').forEach(field=>{ field.disabled=busy; }); renderLibrary(); }
       async function refreshLibrary() {
         libraryStatus.textContent='Loading shared apps…';
         try { const data=await libraryRequest('list'); if (!libraryValidData(data)) throw new Error('The shared library has an unsupported format.'); libraryData=data; libraryStatus.textContent='Browse the available apps.'; }
         catch(error) { libraryStatus.textContent=error.message+' Showing apps available on this computer.'; }
         renderLibrary();
       }
-      function openAppLibrary() { libraryUpload.hidden=true; libraryList.hidden=false; document.getElementById('library-search').value=''; libraryDialog.showModal(); renderLibrary(); void refreshLibrary(); }
+      function librarySetUploadOpen(open) {
+        libraryUpload.hidden=!open;
+        for (const child of libraryUpload.parentElement.children) if (child!==libraryUpload) child.inert=open;
+        if (!open && libraryDialog.open) document.getElementById('library-new').focus();
+      }
+      function openAppLibrary() { librarySetUploadOpen(false); libraryList.hidden=false; document.getElementById('library-search').value=''; libraryDialog.showModal(); renderLibrary(); void refreshLibrary(); }
       function libraryUpdateLocal(entry,install) {
         let tile=entry.tile || tiles.find(item=>libraryCanonicalUrl(item.href)===entry.url);
         if (install && !tile) {
           const app=entry.shared; if (!app) throw new Error('App information is missing.');
-          const record={id:'library-'+String(app.id||Date.now()).replace(/[^a-zA-Z0-9_-]/g,''),name:entry.name,url:entry.url,subtitle:entry.description,group:['AppSheet','Google','PublicMZT','PrivateMZT'].includes(app.group)?app.group:'Google',iconMode:'favicon',customIcon:libraryCanonicalUrl(app.iconUrl),custom:true};
+          const record={id:'library-'+String(app.id||Date.now()).replace(/[^a-zA-Z0-9_-]/g,''),name:entry.name,url:entry.url,subtitle:entry.description,group:['AppSheet','Google','PublicMZT','PrivateMZT'].includes(app.group)?app.group:'Google',iconMode:'favicon',customIcon:libraryIconSource(app.iconUrl),custom:true};
           if (tiles.some(item=>item.dataset.id===record.id)) record.id='library-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
           tile=createTile(record); tiles.push(tile); entry.tile=tile;
         }
@@ -2529,24 +2677,127 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         finally { librarySetBusy(false); }
       }
       document.getElementById('library-close').addEventListener('click',()=>{ if (!libraryBusy) libraryDialog.close(); });
-      libraryDialog.addEventListener('cancel',event=>{ if (libraryBusy) event.preventDefault(); });
+      libraryDialog.addEventListener('cancel',event=>{ if (libraryBusy || !libraryUpload.hidden) { event.preventDefault(); if (!libraryBusy) closeLibraryUpload(); } });
       document.getElementById('library-search').addEventListener('input',renderLibrary);
-      document.getElementById('library-new').addEventListener('click',()=>{ libraryList.hidden=true; libraryUpload.hidden=false; libraryUploadStatus.textContent=''; document.getElementById('library-name').focus(); });
-      document.getElementById('library-upload-cancel').addEventListener('click',()=>{ libraryUpload.hidden=true; libraryList.hidden=false; renderLibrary(); });
-      libraryUpload.addEventListener('submit',async event=>{
+      let libraryUploadStep=0, libraryIconData='', libraryIconInputKey='', libraryFaviconUrl='';
+      function libraryIconMode() { return document.querySelector('input[name="library-use-favicon"]:checked')?.value==='no' ? (document.querySelector('input[name="library-icon-mode"]:checked')?.value||'upload') : 'site'; }
+      function librarySuggestFavicon(url) {
+        const origin=new URL(url).origin;
+        libraryFaviconUrl='https://www.google.com/s2/favicons?domain_url='+encodeURIComponent(origin+'/')+'&sz=128';
+        const image=document.getElementById('library-favicon-preview'); image.src=libraryFaviconUrl;
+      }
+      function libraryUpdateIconChoices() {
+        const mode=libraryIconMode(); document.getElementById('library-icon-custom-options').hidden=mode==='site'; document.getElementById('library-icon-file-wrap').hidden=mode!=='upload'; document.getElementById('library-icon-url-wrap').hidden=mode!=='url';
+        libraryIconData=''; libraryIconInputKey=''; document.getElementById('library-icon-preview').hidden=true;
+      }
+      document.querySelectorAll('input[name="library-icon-mode"],input[name="library-use-favicon"]').forEach(input=>input.addEventListener('change',libraryUpdateIconChoices));
+      ['library-icon-file','library-icon-url'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{ libraryIconData=''; libraryIconInputKey=''; document.getElementById('library-icon-preview').hidden=true; }));
+      function libraryShowUploadStep(step) {
+        libraryUploadStep=step;
+        ['library-step-url','library-step-brand','library-step-category'].forEach((id,index)=>{ document.getElementById(id).hidden=index!==step; });
+        document.getElementById('library-step-label').textContent=['Step 1 of 3 · App URL','Step 2 of 3 · Branding','Step 3 of 3 · Category and source'][step];
+        document.getElementById('library-upload-back').hidden=step===0;
+        document.getElementById('library-publish').textContent=step===2?'Publish and add':'Next';
+        libraryUploadStatus.textContent='';
+      }
+      function closeLibraryUpload() { if (libraryBusy) return; librarySetUploadOpen(false); libraryList.hidden=false; renderLibrary(); }
+      document.getElementById('library-new').addEventListener('click',()=>{
+        libraryUploadForm.reset(); libraryIconData=''; libraryIconInputKey=''; libraryFaviconUrl=''; libraryUpdateIconChoices(); libraryShowUploadStep(0);
+        librarySetUploadOpen(true); document.getElementById('library-url').focus();
+      });
+      document.getElementById('library-upload-cancel').addEventListener('click',closeLibraryUpload);
+      document.getElementById('library-upload-close').addEventListener('click',closeLibraryUpload);
+      document.getElementById('library-upload-back').addEventListener('click',()=>{ if (!libraryBusy && libraryUploadStep>0) libraryShowUploadStep(libraryUploadStep-1); });
+      async function libraryIconFromBlob(blob) {
+        if (!blob || blob.size===0 || blob.size>5*1024*1024 || !/^image\/(png|jpeg|webp|gif|x-icon|vnd\.microsoft\.icon)$/i.test(blob.type)) throw new Error('Choose a PNG, JPEG, WebP, GIF or ICO image under 5 MB.');
+        const url=URL.createObjectURL(blob);
+        try {
+          const image=new Image(); image.src=url; await image.decode();
+          if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth*image.naturalHeight>50000000) throw new Error('This image is too large.');
+          const canvas=document.createElement('canvas'), context=canvas.getContext('2d');
+          if (!context) throw new Error('Could not process this image.');
+          for (const size of [128,96,72,48]) {
+            const scale=Math.min(1,size/Math.max(image.naturalWidth,image.naturalHeight));
+            canvas.width=Math.max(1,Math.round(image.naturalWidth*scale)); canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+            context.clearRect(0,0,canvas.width,canvas.height); context.drawImage(image,0,0,canvas.width,canvas.height);
+            const data=canvas.toDataURL('image/webp',.76);
+            if (libraryIconSource(data)===data && data.length<=16000) return data;
+          }
+          throw new Error('Could not make this icon small enough. Try a simpler image.');
+        } finally { URL.revokeObjectURL(url); }
+      }
+      async function libraryFetchIcon(url) {
+        let error;
+        try {
+          const response=await fetch(url,{mode:'cors',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
+          if (!response.ok) throw new Error('The icon URL returned HTTP '+response.status+'.');
+          const limit=5*1024*1024, length=Number(response.headers.get('content-length')); if (length>limit) throw new Error('The icon image is larger than 5 MB.');
+          const reader=response.body?.getReader(); let blob;
+          if (reader) {
+            const chunks=[]; let size=0;
+            for (;;) { const {done,value}=await reader.read(); if (done) break; size+=value.length; if (size>limit) { await reader.cancel(); throw new Error('The icon image is larger than 5 MB.'); } chunks.push(value); }
+            blob=new Blob(chunks,{type:(response.headers.get('content-type')||'').split(';')[0].trim()});
+          } else blob=await response.blob();
+          return await libraryIconFromBlob(blob);
+        } catch(cause) { if (/larger than 5 MB|under 5 MB|too large/i.test(cause.message)) throw cause; error=cause; }
+        try {
+          const result=await libraryRequest('fetch-icon',{url});
+          if (!result?.dataUrl) throw new Error('Could not load the image.');
+          const response=await fetch(result.dataUrl); return await libraryIconFromBlob(await response.blob());
+        } catch(cause) {
+          if (/permission|access to icon/i.test(cause.message)) throw new Error('This site blocks direct image access. Enable additional API access in V4 extension options or upload the image file.');
+          throw new Error(cause.message || error?.message || 'Could not load that icon URL.');
+        }
+      }
+      async function libraryPrepareIcon() {
+        const mode=libraryIconMode();
+        if (mode==='site') {
+          if (!libraryFaviconUrl) throw new Error('Could not find the app icon. Choose another icon instead.');
+          if (libraryIconInputKey==='favicon:'+libraryFaviconUrl && libraryIconData) return libraryIconData;
+          libraryIconData=await libraryFetchIcon(libraryFaviconUrl); libraryIconInputKey='favicon:'+libraryFaviconUrl; return libraryIconData;
+        }
+        const file=document.getElementById('library-icon-file').files[0], raw=document.getElementById('library-icon-url').value.trim();
+        const key=mode==='upload'?(file?`${file.name}:${file.size}:${file.lastModified}`:''):raw;
+        if (!key) throw new Error(mode==='upload'?'Choose an icon image to upload.':'Enter an icon image URL.');
+        if (key===libraryIconInputKey && libraryIconData) return libraryIconData;
+        if (mode==='upload') libraryIconData=await libraryIconFromBlob(file);
+        else { const url=libraryCanonicalUrl(raw); if (!url) throw new Error('Enter a valid HTTP or HTTPS icon URL.'); libraryIconData=await libraryFetchIcon(url); }
+        libraryIconInputKey=key; const preview=document.getElementById('library-icon-preview'); preview.src=libraryIconData; preview.hidden=false; return libraryIconData;
+      }
+      document.getElementById('library-icon-file').addEventListener('change',async event=>{
+        const file=event.target.files[0]; if (!file) return;
+        try { const data=await libraryIconFromBlob(file); if (event.target.files[0]!==file || libraryIconMode()!=='upload') return; libraryIconData=data; libraryIconInputKey=`${file.name}:${file.size}:${file.lastModified}`; const preview=document.getElementById('library-icon-preview'); preview.src=data; preview.hidden=false; libraryUploadStatus.textContent=''; }
+        catch(error) { if (event.target.files[0]===file) libraryUploadStatus.textContent=error.message; }
+      });
+      document.getElementById('library-icon-url-load').addEventListener('click',async()=>{
+        if (libraryBusy) return; librarySetBusy(true); libraryUploadStatus.textContent='Loading icon…';
+        try { await libraryPrepareIcon(); libraryUploadStatus.textContent='Icon ready.'; } catch(error) { libraryUploadStatus.textContent=error.message; } finally { librarySetBusy(false); }
+      });
+      libraryUploadForm.addEventListener('submit',async event=>{
         event.preventDefault(); if (libraryBusy) return;
         const user=savedProfile?.name?.trim(), url=libraryCanonicalUrl(document.getElementById('library-url').value);
         if (!user) { libraryUploadStatus.textContent='Set your profile name before publishing.'; return; }
-        if (!url) { libraryUploadStatus.textContent='Enter a valid HTTP or HTTPS app URL.'; return; }
-        if (libraryEntries().some(entry=>entry.url===url)) { libraryUploadStatus.textContent='An app with this URL already exists. Find it in the library instead.'; return; }
-        const iconInput=document.getElementById('library-icon-url').value.trim(), iconUrl=iconInput?libraryCanonicalUrl(iconInput):'';
-        if (iconInput && !iconUrl) { libraryUploadStatus.textContent='Enter a valid icon URL or leave it blank.'; return; }
-        const payload={user,url,name:document.getElementById('library-name').value.trim(),description:document.getElementById('library-description').value.trim(),source:document.getElementById('library-source').value,group:document.getElementById('library-group').value,iconUrl};
+        if (libraryUploadStep===0) {
+          if (!url) { libraryUploadStatus.textContent='Enter a valid HTTP or HTTPS app URL.'; return; }
+          if (libraryEntries().some(entry=>entry.url===url)) { libraryUploadStatus.textContent='An app with this URL already exists. Find it in the library instead.'; return; }
+          librarySuggestFavicon(url); libraryShowUploadStep(1); document.getElementById('library-name').focus(); return;
+        }
+        if (libraryUploadStep===1) {
+          if (!document.getElementById('library-name').value.trim()) { libraryUploadStatus.textContent='Enter an app name.'; return; }
+          librarySetBusy(true); libraryUploadStatus.textContent='Preparing icon…';
+          try { await libraryPrepareIcon(); libraryShowUploadStep(2); document.getElementById('library-description').focus(); }
+          catch(error) { libraryUploadStatus.textContent=error.message; }
+          finally { librarySetBusy(false); }
+          return;
+        }
+        if (!url) { libraryShowUploadStep(0); libraryUploadStatus.textContent='Enter a valid app URL.'; return; }
+        if (libraryEntries().some(entry=>entry.url===url)) { libraryShowUploadStep(0); libraryUploadStatus.textContent='An app with this URL already exists. Find it in the library instead.'; return; }
+        const payload={user,url,name:document.getElementById('library-name').value.trim(),description:document.getElementById('library-description').value.trim(),source:document.getElementById('library-source').value,group:document.getElementById('library-group').value,iconUrl:libraryIconData};
         librarySetBusy(true); libraryUploadStatus.textContent='Publishing app…';
         try { const result=await libraryRequest('publish',payload); if (!result?.app || !libraryValidData(result.data)) throw new Error('GitHub did not return the published app.'); libraryData=result.data;
           const app=result.app, entry={url,name:app.name,description:app.description||'',source:app.source||'Web app',shared:app};
-          try { libraryUpdateLocal(entry,true); libraryUpload.reset(); libraryUpload.hidden=true; libraryList.hidden=false; libraryStatus.textContent='App published and added to your homepage.'; }
-          catch { libraryUpload.hidden=true; libraryList.hidden=false; libraryStatus.textContent='App published, but the homepage could not be saved. Find it in the library and try installing again.'; }
+          try { libraryUpdateLocal(entry,true); libraryUploadForm.reset(); librarySetUploadOpen(false); libraryList.hidden=false; libraryStatus.textContent='App published and added to your homepage.'; }
+          catch { librarySetUploadOpen(false); libraryList.hidden=false; libraryStatus.textContent='App published, but the homepage could not be saved. Find it in the library and try installing again.'; }
         } catch(error) { libraryUploadStatus.textContent=error.message; }
         finally { librarySetBusy(false); }
       });
@@ -3835,7 +4086,60 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         } catch { window.setTimeout(maybeShowMzcUpdate,1500); }
       }
       window.setTimeout(maybeShowMzcUpdate,750);
+      // The first line of versioninfomzc.txt is the available extension version.
+      // An optional second line may provide the employee Google Drive folder.
+      const mzcVersionFile='https://raw.githubusercontent.com/OpenMachinesAI/X/refs/heads/main/versioninfomzc.txt';
+      const mzcDownloadFallback='https://drive.google.com/drive/folders/1nKJuXYYYAPdaixO6qeuH-ZclLTpzf2ho?usp=sharing';
+      const mzcVersionNotice=document.getElementById('extension-version-notice');
+      let mzcVersionLastShown='', mzcVersionNoticeTimer=null, mzcVersionChecking=false;
+      function mzcParseVersion(value) {
+        if (typeof value!=='string') return null;
+        const clean=value.trim().replace(/^v/i,'');
+        if (!/^\d+(?:\.\d+){0,3}$/.test(clean)) return null;
+        const parts=clean.split('.').map(Number);
+        return parts.every(part=>Number.isSafeInteger(part) && part<=65535)?parts:null;
+      }
+      function mzcVersionIsNewer(available,installed) {
+        const a=mzcParseVersion(available),b=mzcParseVersion(installed); if (!a || !b) return false;
+        for (let i=0;i<Math.max(a.length,b.length);i++) { const delta=(a[i]||0)-(b[i]||0); if (delta) return delta>0; }
+        return false;
+      }
+      function mzcSafeDriveFolder(value) {
+        try { const url=new URL(value); return url.protocol==='https:' && url.hostname==='drive.google.com' && !url.username && !url.password && !url.port && /^\/drive\/(?:u\/\d+\/)?folders\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)?url.href:''; } catch { return ''; }
+      }
+      function mzcShowVersionNotice(available,installed,folder) {
+        if (mzcVersionLastShown===available || mzcVersionNotice.open) return;
+        if (!document.getElementById('welcome-screen').hidden || document.querySelector('dialog[open]')) {
+          clearTimeout(mzcVersionNoticeTimer); mzcVersionNoticeTimer=setTimeout(()=>mzcShowVersionNotice(available,installed,folder),1200); return;
+        }
+        document.getElementById('extension-version-copy').textContent=`Version ${available.replace(/^v/i,'')} is available for download. You have ${installed}.`;
+        document.getElementById('extension-version-download').href=mzcSafeDriveFolder(folder)||mzcDownloadFallback;
+        mzcVersionNotice.showModal(); mzcVersionLastShown=available;
+      }
+      async function mzcCheckExtensionVersion() {
+        if (mzcVersionChecking) return;
+        mzcVersionChecking=true;
+        try {
+          const [local,remote]=await Promise.all([
+            mzc4BridgeRequest({service:'extension',resource:'version',method:'GET'}),
+            mzc4BridgeRequest({service:'http',url:mzcVersionFile,method:'GET',responseType:'text'})
+          ]);
+          if (!local?.ok || !remote?.ok || typeof remote.data!=='string' || remote.data.length>4096) return;
+          const lines=remote.data.split(/\r?\n/).map(line=>line.trim()).filter(Boolean), installed=local.data?.version;
+          if (!mzcVersionIsNewer(lines[0],installed)) return;
+          mzcShowVersionNotice(lines[0],installed,lines[1]||'');
+        } catch { /* Missing file, older extension or offline: do not interrupt the launcher. */ }
+        finally { mzcVersionChecking=false; }
+      }
+      document.getElementById('extension-version-later').addEventListener('click',()=>mzcVersionNotice.close());
+      document.getElementById('extension-version-download').addEventListener('click',()=>mzcVersionNotice.close());
+      window.setTimeout(mzcCheckExtensionVersion,2000);
+      window.setInterval(mzcCheckExtensionVersion,30*60*1000);
+      window.addEventListener('online',mzcCheckExtensionVersion);
+
     })();
   </script>
+
+
 </body>
 </html>
