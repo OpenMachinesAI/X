@@ -819,6 +819,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .version-notice-actions { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:10px; }
     .version-notice-actions a,.version-notice-actions button { display:inline-block; min-width:140px; padding:11px 18px; border:0; border-radius:7px; background:#111; color:white; font:inherit; font-size:calc(18px * var(--mzc-font-scale,1)); font-weight:bold; text-decoration:none; cursor:pointer; }
     .version-notice-actions button { background:#dedede; color:#111; }
+
+    /* Frost the light surfaces only in Advanced Rendering mode. */
+    body.advanced-rendering #search-form,
+    body.advanced-rendering #updates-page .update-card,
+    body.advanced-rendering #updates-page .updates-heading-actions > button:not([aria-pressed="true"]) {
+      background:rgba(255,255,255,.78);
+      -webkit-backdrop-filter:blur(12px) saturate(1.35);
+      backdrop-filter:blur(12px) saturate(1.35);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.45);
+    }
+    body.advanced-rendering .booking-summary-button {
+      background:rgba(0,0,0,.38);
+      -webkit-backdrop-filter:blur(12px) saturate(1.35);
+      backdrop-filter:blur(12px) saturate(1.35);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
+    }
   </style>
 </head>
 <body>
@@ -1141,6 +1157,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <p class="settings-intro">Make MileZeroTours Centre work for you.</p>
       <div class="settings-row"><div><strong>Profile &amp; apps</strong><p>Change your name, AppSheet apps and update categories.</p></div><button id="settings-profile" type="button">Edit profile</button></div>
       <div class="settings-row"><div><strong>New message alerts</strong><p>Get a Dave Mode alert when a new update arrives while this page is open.</p></div><button id="settings-notify" type="button" aria-pressed="false">Off</button></div>
+      <div class="settings-row"><div><strong>Sound effects</strong><p>Play the sound when a new booking is detected. Reminder alerts are unchanged.</p></div><button id="settings-sound-effects" type="button" aria-pressed="true">On</button></div>
       <div class="settings-row booking-range-settings"><div><strong>Booking counter dates</strong><p>Choose the date range used for the counter.</p></div><div class="booking-range-controls"><label>Start date<input id="booking-range-start" type="date"></label><label>End date<select id="booking-range-end-mode"><option value="today">Current date</option><option value="custom">Custom date</option></select></label><label id="booking-range-custom-wrap" hidden>Custom end date<input id="booking-range-end" type="date"></label><button id="booking-range-save" type="button">Save dates</button><span id="booking-range-status" role="status" aria-live="polite"></span></div></div>
       <div class="settings-row"><div><strong>Search provider</strong><p>Choose where the search bar sends your queries.</p></div><div class="background-settings-controls"><select id="search-provider" aria-label="Search provider"><option value="google">Google Search</option><option value="bob">Bob Search</option></select></div></div>
       <div class="settings-row"><div><strong>Time to screensaver</strong><p>Open the screensaver after this page has been inactive.</p></div><div class="background-settings-controls"><select id="screensaver-idle-setting" aria-label="Time to screensaver"><option value="0">Never</option><option value="30000">30 seconds</option><option value="60000">1 minute</option><option value="300000">5 minutes</option><option value="600000">10 minutes</option></select></div></div>
@@ -1148,7 +1165,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <div class="settings-row"><div><strong>Font</strong><p>Choose the text style used throughout MZC.</p></div><div class="background-settings-controls"><select id="font-preference" aria-label="Font"><option value="condensed">DIN Condensed</option><option value="standard">Standard font</option><option value="roboto">Roboto</option></select><label class="font-size-control" for="font-size-preference">Size <input id="font-size-preference" type="number" min="80" max="130" step="5" value="100" inputmode="numeric" aria-label="Font size percentage">%</label></div></div>
       <div class="settings-row"><div><strong>Advanced rendering</strong><p>Use more transparent panels and frosted-glass app tiles on this device.</p></div><button id="settings-rendering" type="button" aria-pressed="false">Off</button></div>
       <div class="settings-row"><div><strong>CloudSync</strong><p>Connect a second computer and review sync settings.</p></div><button id="settings-cloud" type="button">Set up</button></div>
-      <div class="settings-row"><div><strong>Profile backup</strong><p>Export or load an MZCPRF file.</p></div><div><button id="settings-export" type="button">Export</button> <button id="settings-import" type="button">Load</button></div></div>
+      <div class="settings-row"><div><strong>Profile backup</strong><p>Export or load an MZCPRF file.</p></div><div><button id="settings-export" type="button">Export</button> <button id="settings-import" type="button">Load</button> <button id="settings-migrate-library" type="button" hidden>Retry library migration</button></div><p id="settings-migration-status" role="status"></p></div>
       <div class="settings-row"><div><strong>Dave Mode</strong><p>Manage your reminders and timers.</p></div><button id="settings-dave" type="button">Open</button></div>
       <div class="dialog-actions"><button id="settings-close" class="save" type="button">Done</button></div>
     </div>
@@ -2054,7 +2071,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const profileDataTools = document.getElementById('profile-data-tools');
       const profileFileInput = document.getElementById('profile-file-input');
       const profileFileType = 'application/vnd.milezerocenter.profile+json';
-      const protectedLocalKeys = new Set([updatesKey, updatesHeartbeatKey, 'mzc-cloudsync-device-v1']);
+      const libraryMigrationKey='mzc-v4-library-migration-pending-v1';
+      const protectedLocalKeys = new Set([updatesKey, updatesHeartbeatKey, 'mzc-cloudsync-device-v1', libraryMigrationKey]);
       function isMzcStorageKey(key) {
         return (key.startsWith('mzc-') || key.startsWith('mzt-employee-center-')) && !protectedLocalKeys.has(key) && !key.startsWith('mzc-cloudsync-') && !key.startsWith('mzc-reply-claim-');
       }
@@ -2091,7 +2109,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
         const importedProfile=(()=>{ try{return JSON.parse(backup.data[profileKey]||'null');}catch{return null;} })();
         const employeeName=typeof importedProfile?.name==='string'?importedProfile.name:'this employee';
-        if (!window.confirm(`Load ${employeeName}’s profile and replace the MileZeroTours Centre data saved on this computer?`)) return;
+        if (!window.confirm(`Load ${employeeName}’s profile and replace the MileZeroTours Centre data saved on this computer? Installed apps will be recorded in the shared App Library, and custom apps not already there will be published for other users.`)) return;
         const previous={};
         for (let index=0;index<localStorage.length;index++) {
           const key=localStorage.key(index);
@@ -2100,6 +2118,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         try {
           Object.keys(previous).forEach(key=>localStorage.removeItem(key));
           entries.forEach(([key,value])=>localStorage.setItem(key,value));
+          localStorage.setItem(libraryMigrationKey,'1');
         } catch (error) {
           for (const key of Object.keys(previous)) localStorage.removeItem(key);
           for (const [key,value] of Object.entries(previous)) localStorage.setItem(key,value);
@@ -2593,6 +2612,45 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const run=()=>pageLibraryRequest(action,payload); const task=pageLibraryQueue.then(run,run); pageLibraryQueue=task.catch(()=>{}); return task;
       }
       function libraryValidData(data) { return data && data.version===1 && Array.isArray(data.apps) && Array.isArray(data.installs); }
+      let libraryMigrationRunning=false;
+      async function migrateProfileLibrary() {
+        const status=document.getElementById('settings-migration-status');
+        const button=document.getElementById('settings-migrate-library');
+        if (libraryMigrationRunning || localStorage.getItem(libraryMigrationKey)!=='1') return;
+        libraryMigrationRunning=true; button.hidden=false; button.disabled=true;
+        status.textContent='Syncing imported apps with the App Library…';
+        try {
+          const user=savedProfile?.name?.trim();
+          if (!user) throw new Error('Set your profile name before syncing apps.');
+          let data=await libraryRequest('list');
+          if (!libraryValidData(data)) throw new Error('The App Library has an unsupported format.');
+          const seen=new Set();
+          for (const tile of tiles) {
+            const id=tile.dataset.id, group=tile.closest('.group')?.dataset.group;
+            if (libraryHiddenIds.has(id) || (group==='AppSheet' && !selectedAppIds.has(id))) continue;
+            const record=tileRecord(tile), url=libraryCanonicalUrl(record.url);
+            if (!url || seen.has(url)) continue;
+            seen.add(url);
+            const exists=data.apps.some(app=>libraryCanonicalUrl(app?.url)===url);
+            const already=data.installs.some(item=>libraryCanonicalUrl(item?.url)===url && Array.isArray(item.users) && item.users.some(name=>typeof name==='string' && name.toLocaleLowerCase()===user.toLocaleLowerCase()));
+            let result;
+            if (record.custom && !exists) {
+              result=await libraryRequest('publish',{user,url,name:record.name.trim().slice(0,48),description:(record.subtitle||'').slice(0,160),group,source:group==='Google'?'Business Apps':group,iconUrl:libraryIconSource(record.customIcon)});
+            } else if (!already) result=await libraryRequest('install',{user,url});
+            if (result && libraryValidData(result.data)) data=result.data;
+          }
+          libraryData=data;
+          localStorage.removeItem(libraryMigrationKey);
+          status.textContent='Imported apps are synced with the App Library.';
+          button.hidden=true;
+        } catch(error) {
+          status.textContent='App Library migration needs attention: '+(error?.message||'Please try again.');
+          button.hidden=false;
+          alert(status.textContent+' Open Settings and select Retry library migration. Your imported apps remain on this computer.');
+        } finally { libraryMigrationRunning=false; button.disabled=false; }
+      }
+      document.getElementById('settings-migrate-library').addEventListener('click',()=>void migrateProfileLibrary());
+      window.addEventListener('online',()=>void migrateProfileLibrary());
       function libraryPeople(url) {
         const match=libraryData.installs.find(item=>item && libraryCanonicalUrl(item.url)===url);
         return Array.isArray(match?.users)?match.users.filter(name=>typeof name==='string' && name.trim()).slice(0,100):[];
@@ -3481,12 +3539,37 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       });
       window.addEventListener('keyup',event=>screensaverKeys.delete(event.key.toLowerCase()));
       window.addEventListener('blur',()=>screensaverKeys.clear());
+      const soundEffectsKey='mzc-v4-sound-effects-v1';
+      const soundEffectsButton=document.getElementById('settings-sound-effects');
+      let soundEffectsEnabled=true;
+      try { soundEffectsEnabled=localStorage.getItem(soundEffectsKey)!=='0'; } catch { /* Default to on. */ }
+      function applySoundEffects(enabled) {
+        soundEffectsEnabled=enabled;
+        soundEffectsButton.setAttribute('aria-pressed',String(enabled));
+        soundEffectsButton.textContent=enabled?'On':'Off';
+        if (!enabled) {
+          bookingSoundPending=false;
+          const audio=document.getElementById('booking-sound');
+          try { audio.pause(); audio.currentTime=0; } catch { /* The sound may not be loaded yet. */ }
+          const status=document.getElementById('booking-summary-status');
+          if (status.textContent==='New booking detected. Click anywhere to play the alert.') status.textContent='';
+        }
+      }
+      applySoundEffects(soundEffectsEnabled);
+      soundEffectsButton.addEventListener('click',()=>{
+        const next=!soundEffectsEnabled;
+        try { localStorage.setItem(soundEffectsKey,next?'1':'0'); }
+        catch { alert('Could not save this preference.'); return; }
+        applySoundEffects(next);
+      });
+      window.addEventListener('storage',event=>{ if (event.key===soundEffectsKey) applySoundEffects(event.newValue!=='0'); });
       function bookingPlaySound() {
+        if (!soundEffectsEnabled) { bookingSoundPending=false; return; }
         const audio=document.getElementById('booking-sound');
         try {
           audio.currentTime=0;
           const play=audio.play();
-          if (play?.catch) play.then(()=>{ bookingSoundPending=false; }).catch(()=>{ bookingSoundPending=true; document.getElementById('booking-summary-status').textContent='New booking detected. Click anywhere to play the alert.'; });
+          if (play?.catch) play.then(()=>{ bookingSoundPending=false; }).catch(()=>{ if (soundEffectsEnabled) { bookingSoundPending=true; document.getElementById('booking-summary-status').textContent='New booking detected. Click anywhere to play the alert.'; } });
         } catch { bookingSoundPending=true; document.getElementById('booking-summary-status').textContent='New booking detected. Click anywhere to play the alert.'; }
       }
       function bookingRetrySound() { if (bookingSoundPending) bookingPlaySound(); }
@@ -4010,6 +4093,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         else showProfileForm();
       } catch { showProfileForm(); }
       applyFilter();
+      if (localStorage.getItem(libraryMigrationKey)==='1') void migrateProfileLibrary();
       showNextDaveAlert();
       cloudStarted=true;
       if (cloudDevice?.initialPending) void cloudInitialReview();
