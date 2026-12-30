@@ -125,6 +125,12 @@
       "users": [
         "ALEX"
       ]
+    },
+    {
+      "url": "https://api.milezerotours.com/payments",
+      "users": [
+        "ALEX"
+      ]
     }
   ]
 }
