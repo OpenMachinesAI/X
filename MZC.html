@@ -1701,6 +1701,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           alias: tile.dataset.alias || '',
           initials: tile.dataset.initials || '',
           iconMode: tile.dataset.iconMode || (tile.querySelector('.tile-icon img') ? 'logo' : 'initials'),
+          customIcon: tile.dataset.customIcon || '',
           custom: tile.dataset.custom === 'true'
         };
       }
@@ -1719,7 +1720,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (record.custom) tile.dataset.custom = 'true';
         moveTile(tile, record.group);
         const hasBundledAppIcon = Boolean(tile.querySelector('.tile-icon img[src^="icons/"]'));
-        if (!hasBundledAppIcon && record.iconMode === 'favicon') loadFavicon(tile, record.url, record.name);
+        const icon=typeof record.customIcon==='string' && (record.customIcon.length<=16000 && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(record.customIcon) || /^https?:\/\//i.test(record.customIcon)) ? record.customIcon : '';
+        if (record.custom && icon) {
+          tile.dataset.customIcon=icon;
+          const image=document.createElement('img'); image.alt=''; image.src=icon;
+          image.onerror=()=>loadFavicon(tile,record.url,record.name); tile.querySelector('.tile-icon').replaceChildren(image);
+        } else if (!hasBundledAppIcon && record.iconMode === 'favicon') loadFavicon(tile, record.url, record.name);
         else if (!hasBundledAppIcon && record.iconMode === 'initials') showInitials(tile, record.name);
       }
 
@@ -2021,6 +2027,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function applyFilter() {
         const query = search.value.trim().toLocaleLowerCase();
         let matches = 0;
+        let hiddenIds=[]; try { const value=JSON.parse(localStorage.getItem('mzc-v4-library-hidden-v1')||'[]'); if (Array.isArray(value)) hiddenIds=value; } catch {}
         for (const group of groups) {
           const groupTiles = [...group.querySelectorAll('.tile')];
           let visible = 0;
@@ -2028,7 +2035,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             const text = `${tile.innerText} ${tile.dataset.alias || ''}`.toLocaleLowerCase();
             const source=tile.dataset.pinnedCopy==='true'?tiles.find(item=>item.dataset.id===tile.dataset.id):tile;
             const sourceGroup=source?.closest('.group')?.dataset.group||group.dataset.group;
-            const appIsSelected = sourceGroup !== 'AppSheet' || selectedAppIds.has(tile.dataset.id);
+            const appIsSelected = !hiddenIds.includes(tile.dataset.id) && (sourceGroup !== 'AppSheet' || selectedAppIds.has(tile.dataset.id));
             const match = appIsSelected && (!query || text.includes(query));
             tile.hidden = !match;
             if (match) visible++;
