@@ -1,18 +1,6 @@
 {
   "version": 1,
-  "apps": [
-    {
-      "id": "15994b63-f679-41ce-827f-1259f0475948",
-      "name": "SpaceX",
-      "url": "https://spacex.com/",
-      "description": "SpaceX makes rockets i guess",
-      "group": "PublicMZT",
-      "source": "PublicMZT",
-      "iconUrl": "",
-      "submittedBy": "ALEX",
-      "createdAt": "2026-12-30T20:53:42.676Z"
-    }
-  ],
+  "apps": [],
   "installs": [
     {
       "url": "https://www.appsheet.com/start/0ce6e650-0ac9-4b72-8e9a-15bd1610a6d8#appName=TripPlanner-2337523&group=%5B%7B%22Column%22%3A%22Status%20by%20Date%22%2C%22Order%22%3A%22Ascending%22%7D%5D&page=fastTable&sort=%5B%7B%22Column%22%3A%22Depart%20Date%22%2C%22Order%22%3A%22Ascending%22%7D%5D&table=Tours&view=Tours",
@@ -146,12 +134,6 @@
     },
     {
       "url": "https://www.igoinsured.com/",
-      "users": [
-        "ALEX"
-      ]
-    },
-    {
-      "url": "https://spacex.com/",
       "users": [
         "ALEX"
       ]
